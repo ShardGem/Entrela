@@ -103,7 +103,7 @@ def test_rendered_table_alternate_rows_keep_readable_contrast(qt_app):
     window.resize(400, 240)
     window.show()
     try:
-        for theme, high_contrast in [(theme, contrast) for theme in ('dark', 'light', 'navy') for contrast in (False, True)]:
+        for theme, high_contrast in [(theme, contrast) for theme in ('dark', 'light', 'navy', 'editorial') for contrast in (False, True)]:
             apply_appearance(window, theme, high_contrast=high_contrast)
             qt_app.processEvents()
             image = table.viewport().grab().toImage()

@@ -21,6 +21,15 @@ class Palette:
     border: str = "#454545"
     border_strong: str = "#8d8d8d"
 
+    # Optional chrome colors for layouts with a contrasting navigation rail.
+    chrome_bg: str = ""
+    chrome_border: str = ""
+    chrome_text: str = ""
+    chrome_muted: str = ""
+    chrome_hover: str = ""
+    chrome_selected: str = ""
+    chrome_accent: str = ""
+
     # Acento
     primary: str = "#78a9ff"
     primary_hover: str = "#a6c8ff"
@@ -102,6 +111,13 @@ def build_qss(*, density="comfortable") -> str:
     p = PALETTE
     icons = (Path(__file__).resolve().parent / 'assets' / 'icons').as_posix()
     pad = {"compact": 5, "comfortable": 8, "spacious": 11}.get(density, 8)
+    app = QApplication.instance()
+    editorial = bool(app and app.property("entrelaTheme") == "editorial")
+    secondary_bg = p.bg_elevated if editorial else p.surface
+    primary_bg = p.action_bg if editorial else p.primary
+    primary_hover = p.action_hover if editorial else p.primary_hover
+    primary_pressed = p.action_pressed if editorial else p.primary_pressed
+    primary_text = p.action_on if editorial else p.primary_on
     return f"""
 * {{ font-family: {family}; font-size: 13px; outline: none; }}
 
@@ -283,7 +299,7 @@ QLabel#MetricLabel {{
 
 /* ============ BUTTONS ============ */
 QPushButton {{
-    background-color: {p.surface};
+    background-color: {secondary_bg};
     color: {p.text};
     border: 1px solid {p.border_strong};
     border-radius: {RADIUS.md}px;
@@ -310,19 +326,19 @@ QPushButton:disabled {{
 }}
 
 QPushButton#PrimaryButton {{
-    background-color: {p.primary};
-    color: {p.primary_on};
+    background-color: {primary_bg};
+    color: {primary_text};
     border: none;
     font-weight: 600;
     padding: {pad}px 16px;
 }}
 
 QPushButton#PrimaryButton:hover {{
-    background-color: {p.primary_hover};
+    background-color: {primary_hover};
 }}
 
 QPushButton#PrimaryButton:pressed {{
-    background-color: {p.primary_pressed};
+    background-color: {primary_pressed};
 }}
 
 QPushButton#PrimaryButton:disabled {{

@@ -44,7 +44,7 @@ def test_global_header_and_local_context_are_separate_without_hiding_tools(windo
 
 
 def test_primary_action_contrast_and_customization_work_in_each_theme(window):
-    for theme in ('dark', 'light', 'navy'):
+    for theme in ('dark', 'light', 'navy', 'editorial'):
         apply_appearance(window, theme)
         assert _contrast(PALETTE.action_bg, PALETTE.action_on) >= 4.5
         assert _contrast(PALETTE.action_hover, PALETTE.action_on) >= 4.5
@@ -87,6 +87,7 @@ def test_editor_evidence_uses_recorded_counts_and_preserves_state_when_draft_cha
 
 def test_hamiltonian_source_does_not_appear_as_a_free_circuit_result(window, qt_app):
     source = circuit_source(window)
+    window.resize(1920, 1080)
     hamiltonian = run_experiment(replace(create_example_config('bell'), shots=32))
     window._current_experiment = hamiltonian
     window._display_experiment(hamiltonian)

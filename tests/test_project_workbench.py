@@ -159,7 +159,7 @@ def test_activities_only_in_experiment_context(window):
 
 
 def test_blue_default_and_existing_profile_priority(window):
-    assert window.page_settings.theme.currentData() == 'navy'
+    assert window.page_settings.theme.currentData() == 'editorial'
     window.settings.setValue('appearance/theme', 'dark')
     window._restore_preferences()
     assert window.page_settings.theme.currentData() == 'dark'

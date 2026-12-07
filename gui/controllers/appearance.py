@@ -60,22 +60,24 @@ def apply_appearance(window, theme="dark", font_size=15, *, accent="theme", dens
     before = asdict(PALETTE)
     after = dict(THEMES[theme])
     if accent in ACCENTS:
-        primary, hover, pressed, muted = ACCENTS[accent][theme == "light"]
+        primary, hover, pressed, muted = ACCENTS[accent][theme in ("light", "editorial")]
         after.update(primary=primary, primary_hover=hover, primary_pressed=pressed,
                      primary_muted=muted, primary_faint=muted)
         after.update(action_bg=primary, action_hover=hover, action_pressed=pressed,
                      action_on=after['primary_on'])
+    light_surface = theme in ("light", "editorial")
     if high_contrast:
-        after.update(text="#ffffff" if theme != "light" else "#000000",
-                     text_muted="#d7e0ed" if theme != "light" else "#263b53",
-                     text_dim="#c1d0e1" if theme != "light" else "#334d69",
-                     border="#8295ad" if theme != "light" else "#657a92",
-                     border_strong="#b6c6da" if theme != "light" else "#3d536e")
+        after.update(text="#000000" if light_surface else "#ffffff",
+                     text_muted="#263b53" if light_surface else "#d7e0ed",
+                     text_dim="#334d69" if light_surface else "#c1d0e1",
+                     border="#657a92" if light_surface else "#8295ad",
+                     border_strong="#3d536e" if light_surface else "#b6c6da")
     app = QApplication.instance()
     if app:
         app.setProperty("entrelaReduceMotion", bool(reduce_motion))
         app.setProperty("entrelaDensity", density)
         app.setProperty("entrelaFontSize", int(font_size))
+        app.setProperty("entrelaTheme", theme)
     window.setProperty("entrelaTheme", theme)
     # Capture before setFont/QSS can serialize the previous font into spans.
     browsers = {
@@ -138,10 +140,19 @@ def apply_appearance(window, theme="dark", font_size=15, *, accent="theme", dens
             widget.verticalScrollBar().setValue(vertical)
             widget.horizontalScrollBar().setValue(horizontal)
         if isinstance(widget, QAbstractButton) and hasattr(widget, "icon_name"):
+            sidebar_item = widget.objectName() == "NavButton"
+            active = widget.isChecked() or bool(widget.property("hasUpdate"))
+            icon_color = (
+                (PALETTE.chrome_accent or PALETTE.primary)
+                if sidebar_item and active
+                else (PALETTE.chrome_muted or PALETTE.text_muted)
+                if sidebar_item
+                else PALETTE.primary if widget.isChecked() else PALETTE.text_muted
+            )
             widget.setIcon(
                 get_icon(
                     widget.icon_name,
-                    color=PALETTE.primary if widget.isChecked() else PALETTE.text_muted,
+                    color=icon_color,
                 )
             )
         if isinstance(widget, QAbstractButton) and getattr(widget, "_icon_name", None):

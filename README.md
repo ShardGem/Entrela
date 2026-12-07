@@ -2,6 +2,8 @@
 
 Laboratório desktop de simulação quântica com PySide6, Qiskit e Aer.
 
+**Identidade visual:** o perfil **Azul Editorial** aproxima o aplicativo da referência web, preservando a navegação e os fluxos científicos desktop. Veja [como ativar e executar](docs/interface-referencia-web.md).
+
 - Modos Guiado e Avançado compartilham os mesmos parâmetros.
 - Galeria com 12 exemplos editáveis e tutorial de Bell com sete etapas verificadas por ações reais.
 - Evolução ideal por vetores de estado e ruidosa por matrizes densidade.

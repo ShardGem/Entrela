@@ -32,7 +32,7 @@ def _contrast(a, b):
     return (y + .05) / (x + .05)
 
 
-@pytest.mark.parametrize('theme', ['dark', 'light', 'navy'])
+@pytest.mark.parametrize('theme', ['dark', 'light', 'navy', 'editorial'])
 def test_profiles_have_readable_text_and_primary_actions(window, theme):
     for high_contrast in (False, True):
         apply_appearance(window, theme, high_contrast=high_contrast)
@@ -40,7 +40,19 @@ def test_profiles_have_readable_text_and_primary_actions(window, theme):
             for surface in (PALETTE.bg, PALETTE.bg_elevated, PALETTE.surface, PALETTE.surface_hover):
                 assert _contrast(text, surface) >= 4.5, (theme, high_contrast, text, surface)
         assert _contrast(PALETTE.primary_on, PALETTE.primary) >= 4.5
+        if theme == 'editorial':
+            assert _contrast(PALETTE.chrome_muted, PALETTE.chrome_bg) >= 4.5
+            assert _contrast(PALETTE.chrome_accent, PALETTE.chrome_selected) >= 4.5
     assert resolve_theme(theme) == theme
+
+
+def test_editorial_profile_matches_web_chrome_and_button_hierarchy(window):
+    apply_appearance(window, 'editorial')
+    style = window.styleSheet()
+    assert 'background: #131A2B; border-right: 1px solid #2C3953' in style
+    assert 'background-color: #3653D7' in style
+    assert 'background-color: #FFFFFF' in style
+    assert window.page_settings.theme.currentData() == 'editorial'
 
 
 def test_profiles_restore_legacy_choices_and_keep_scientific_data(window, qt_app, tmp_path):
@@ -115,4 +127,4 @@ def test_window_uses_one_page_heading_and_keeps_explanations(window, qt_app):
     actions = [a.text() for a in window.page_results.export_button.menu().actions()]
     assert 'Relatório científico PDF…' in actions
     assert window.page_settings._subtitle.text()
-    assert SettingsPage.DEFAULTS['theme'] == 'navy'
+    assert SettingsPage.DEFAULTS['theme'] == 'editorial'

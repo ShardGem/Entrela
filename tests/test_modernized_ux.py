@@ -1,4 +1,4 @@
-"""Validação ponta a ponta da modernização de UI/UX, 6 temas, escala Ctrl+/Ctrl-, CNOT/arraste 2D, Bloch ao vivo e ajuda."""
+"""Validação ponta a ponta da modernização de UI/UX, 7 temas, escala Ctrl+/Ctrl-, CNOT/arraste 2D, Bloch ao vivo e ajuda."""
 
 from dataclasses import replace
 
@@ -15,7 +15,7 @@ from tests.test_visual_profiles import _contrast
 
 
 @pytest.mark.parametrize("theme", tuple(THEMES.keys()))
-def test_all_six_optimized_themes_satisfy_wcag_and_apply_cleanly(window, qt_app, theme):
+def test_all_seven_optimized_themes_satisfy_wcag_and_apply_cleanly(window, qt_app, theme):
     apply_appearance(window, theme)
     qt_app.processEvents()
     for text in (PALETTE.text, PALETTE.text_muted, PALETTE.text_dim):

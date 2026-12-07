@@ -18,7 +18,7 @@ class SettingsPage(PageBase):
     backup_requested = Signal()
     restore_backup_requested = Signal()
     DEFAULTS = {
-        "theme": "navy", "font_size": 15, "accent": "theme",
+        "theme": "editorial", "font_size": 15, "accent": "theme",
         "density": "comfortable", "reduce_motion": False,
         "high_contrast": False, "completion_notifications": True,
         "export_dpi": 300, "presentation": False, "compact": False,
@@ -80,7 +80,7 @@ class SettingsPage(PageBase):
         self.font_size.setRange(11, 24)
         self.font_size.setSuffix(' px')
         self.font_size.setToolTip('Tamanho base da interface (atalhos: Ctrl + aumenta, Ctrl - diminui, Ctrl 0 restaura).')
-        self.theme.setToolTip('Escolha entre seis perfis científicos otimizados ou acompanhe o sistema operacional.')
+        self.theme.setToolTip('Escolha entre sete perfis científicos otimizados ou acompanhe o sistema operacional.')
         self.accent.setToolTip('Padrão do tema usa o destaque nativo de cada perfil. As demais opções personalizam o destaque sem alterar os dados.')
         self.density.setToolTip('Ajusta os espaços de botões, formulários e tabelas. Não altera a escala dos dados.')
         self.presentation = QCheckBox('Modo de apresentação')

@@ -49,6 +49,13 @@ def studio_qss(p):
     """Hierarquia de plataforma: cabeçalho, navegação lateral, comandos, painéis e dados."""
     app = QApplication.instance()
     activity_padding = 10 if app and int(app.property('entrelaFontSize') or 15) >= 20 else 18
+    chrome_bg = p.chrome_bg or p.bg
+    chrome_border = p.chrome_border or p.border
+    chrome_text = p.chrome_text or p.text
+    chrome_muted = p.chrome_muted or p.text_muted
+    chrome_hover = p.chrome_hover or p.surface
+    chrome_selected = p.chrome_selected or p.primary_muted
+    chrome_accent = p.chrome_accent or p.primary
     icons = (Path(__file__).resolve().parent / 'assets' / 'icons').as_posix()
     check_icon = "check-light.svg" if p.primary_on.lower() == "#ffffff" else "check.svg"
     return f'''
@@ -94,18 +101,22 @@ QFrame#SectionCard {{ background: {p.bg_elevated}; border: 1px solid {p.border};
 QFrame#ExecutionBar, QFrame#TransportBar, QFrame#CommandBar {{ background: {p.bg_elevated}; border: none; border-top: 1px solid {p.border}; border-radius: 0; }}
 
 /* ============ SIDEBAR LATERAL OTIMIZADA ============ */
-QFrame#Sidebar {{ background: {p.bg_elevated}; border-right: 1px solid {p.border}; }}
-QPushButton#NavButton {{ color: {p.text_muted}; background: transparent; border: 1px solid transparent; border-left: 3px solid transparent; border-radius: 7px; padding: 7px 12px; font-weight: 500; text-align: left; }}
-QPushButton#NavButton:checked {{ background: {p.primary_muted}; border-color: {p.border}; border-left: 3px solid {p.primary}; color: {p.text}; font-weight: 600; }}
-QPushButton#NavButton:hover {{ background: {p.surface}; color: {p.text}; }}
-QPushButton#NavButton[hasUpdate="true"] {{ color: {p.primary}; font-weight: 600; }}
+QFrame#Sidebar {{ background: {chrome_bg}; border-right: 1px solid {chrome_border}; }}
+QLabel#SidebarLogo {{ color: {chrome_text}; }}
+QFrame#Sidebar QLabel#Eyebrow, QFrame#Sidebar QLabel#FieldHint {{ color: {chrome_muted}; }}
+QFrame#ActiveRunBanner QLabel#Eyebrow, QFrame#ActiveRunBanner QLabel#FieldHint {{ color: {p.text_muted}; }}
+QFrame#Sidebar QLabel#ExecutionIdentity {{ color: {p.text}; }}
+QPushButton#NavButton {{ color: {chrome_muted}; background: transparent; border: 1px solid transparent; border-left: 3px solid transparent; border-radius: 7px; padding: 7px 12px; font-weight: 500; text-align: left; }}
+QPushButton#NavButton:checked {{ background: {chrome_selected}; border-color: {chrome_border}; border-left: 3px solid {chrome_accent}; color: {chrome_accent}; font-weight: 600; }}
+QPushButton#NavButton:hover {{ background: {chrome_hover}; color: {chrome_text}; }}
+QPushButton#NavButton[hasUpdate="true"] {{ color: {chrome_accent}; font-weight: 600; }}
 QPushButton#NavButton[hasBadge="true"] {{ padding-right: 68px; }}
 QPushButton#NavButton[compact="true"] {{ padding: 7px 8px; }}
-QPushButton#NavGroup {{ color: {p.text_dim}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; padding: 10px 10px 4px 10px; border-radius: 6px; text-align: left; }}
-QPushButton#NavGroup:hover {{ background: {p.surface}; color: {p.text}; }}
-QToolButton#SidebarToggle {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 7px; padding: 5px 8px; color: {p.text_muted}; }}
-QToolButton#SidebarToggle:hover {{ background: {p.surface_hover}; color: {p.text}; border-color: {p.border_strong}; }}
-QPushButton#NavGroup[activeGroup="true"] {{ color: {p.primary}; }}
+QPushButton#NavGroup {{ color: {chrome_muted}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; padding: 10px 10px 4px 10px; border-radius: 6px; text-align: left; }}
+QPushButton#NavGroup:hover {{ background: {chrome_hover}; color: {chrome_text}; }}
+QToolButton#SidebarToggle {{ background: {chrome_hover}; border: 1px solid {chrome_border}; border-radius: 7px; padding: 5px 8px; color: {chrome_muted}; }}
+QToolButton#SidebarToggle:hover {{ background: {chrome_selected}; color: {chrome_text}; border-color: {chrome_border}; }}
+QPushButton#NavGroup[activeGroup="true"] {{ color: {chrome_accent}; }}
 
 QPushButton#ConfigStep {{ background: transparent; border: 1px solid transparent; border-left: 3px solid transparent; border-radius: 7px; text-align: left; padding: 7px 10px; }}
 QPushButton#ConfigStep:checked {{ background: {p.primary_faint}; border-color: {p.border}; border-left-color: {p.primary}; color: {p.primary}; font-weight: 600; }}

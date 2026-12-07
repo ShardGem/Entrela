@@ -56,7 +56,9 @@ class NavButton(QPushButton):
 
     def _refresh_icon(self):
         active_or_updated = self.isChecked() or bool(self.property("hasUpdate"))
-        self.setIcon(get_icon(self.icon_name, PALETTE.primary if active_or_updated else PALETTE.text_muted))
+        active = PALETTE.chrome_accent or PALETTE.primary
+        muted = PALETTE.chrome_muted or PALETTE.text_muted
+        self.setIcon(get_icon(self.icon_name, active if active_or_updated else muted))
         self.setIconSize(QSize(20, 20))
 
     def setChecked(self, checked):
@@ -84,7 +86,7 @@ class Sidebar(QFrame):
         'documentation': 'Gere relatórios científicos PDF A4, pacotes ZIP reproduzíveis e figuras.',
         'examples': 'Explore 12 experimentos guiados com explicação física completa e execução em 1 clique.',
         'docs': 'Consulte o guia interativo, fórmulas, conceitos quânticos e referências.',
-        'settings': 'Escolha entre 6 temas científicos, ajuste escala (Ctrl+/Ctrl-), acessibilidade e backups.',
+        'settings': 'Escolha entre 7 temas científicos, ajuste escala (Ctrl+/Ctrl-), acessibilidade e backups.',
     }
 
     def __init__(self, parent=None):
@@ -321,7 +323,9 @@ class Sidebar(QFrame):
             button.setProperty('expanded', expanded)
             button.style().unpolish(button)
             button.style().polish(button)
-            button.setIcon(get_icon('chevron-down' if expanded else 'next', PALETTE.primary if self._active in items else PALETTE.text_muted))
+            active = PALETTE.chrome_accent or PALETTE.primary
+            muted = PALETTE.chrome_muted or PALETTE.text_muted
+            button.setIcon(get_icon('chevron-down' if expanded else 'next', active if self._active in items else muted))
             button.setIconSize(QSize(15, 15))
 
     def _on_click(self, key):
@@ -351,7 +355,7 @@ class Sidebar(QFrame):
         if hasattr(self, "active_run_box"):
             self.active_run_box.setVisible(not compact and self._snapshot_count > 0)
         self.toggle.setText('Expandir menu' if compact else 'Recolher')
-        self.toggle.setIcon(get_icon('expand' if compact else 'collapse', PALETTE.text_muted))
+        self.toggle.setIcon(get_icon('expand' if compact else 'collapse', PALETTE.chrome_muted or PALETTE.text_muted))
         self.toggle.setToolTip('Expandir navegação' if compact else 'Recolher navegação')
         self.toggle.setAccessibleName(self.toggle.toolTip())
         for key, label in self.ITEMS:

@@ -181,6 +181,51 @@ LIGHT = {
     "q6": "#0E628A",
 }
 
+EDITORIAL = {
+    **DARK,
+    "bg": "#F6F8FC",
+    "bg_elevated": "#FFFFFF",
+    "surface": "#EBF0F8",
+    "surface_hover": "#E7EDFA",
+    "surface_active": "#DCE6FA",
+    "border": "#DCE4F0",
+    "border_strong": "#74839D",
+    "primary": "#2D47C2",
+    "primary_hover": "#233BB1",
+    "primary_pressed": "#1C3197",
+    "primary_muted": "#DDE6FF",
+    "primary_faint": "#EEF2FF",
+    "primary_on": "#FFFFFF",
+    "action_bg": "#3653D7",
+    "action_hover": "#2C46C7",
+    "action_pressed": "#233BB1",
+    "action_on": "#FFFFFF",
+    "text": "#182338",
+    "text_muted": "#40516B",
+    "text_dim": "#52627B",
+    "success": "#187152",
+    "success_bg": "#E1F3EB",
+    "warning": "#82500F",
+    "warning_bg": "#F9EEDB",
+    "danger": "#A72C53",
+    "danger_bg": "#F9E9F0",
+    "info": "#3353A2",
+    "info_bg": "#E6EDFA",
+    "q1": "#5065C8",
+    "q2": "#8550A0",
+    "q3": "#137877",
+    "q4": "#996021",
+    "q5": "#AB4F68",
+    "q6": "#326C9D",
+    "chrome_bg": "#131A2B",
+    "chrome_border": "#2C3953",
+    "chrome_text": "#F0F4FF",
+    "chrome_muted": "#ABBBD6",
+    "chrome_hover": "#1D2840",
+    "chrome_selected": "#243456",
+    "chrome_accent": "#C6D4FF",
+}
+
 THEMES = {
     "navy": NAVY,
     "midnight": MIDNIGHT,
@@ -188,9 +233,11 @@ THEMES = {
     "amber": AMBER,
     "emerald": EMERALD,
     "light": LIGHT,
+    "editorial": EDITORIAL,
 }
 
 THEME_CHOICES = (
+    ("Azul Editorial · referência web", "editorial"),
     ("Azul Entrela · padrão", "navy"),
     ("Noite Quântica · escuro profundo", "midnight"),
     ("Grafite Obsidiana", "dark"),
@@ -201,6 +248,7 @@ THEME_CHOICES = (
 )
 
 THEME_DESCRIPTIONS = {
+    "editorial": "Azul Editorial: conteúdo claro, navegação em azul-noite e ações em azul-violeta, alinhados à referência web do Entrela.",
     "navy": "Azul Entrela: superfícies azul-petróleo foscas, bordas definidas e ciano luminoso para leitura científica prolongada.",
     "midnight": "Noite Quântica: fundo #080C12 de altíssimo contraste com ciano #7EC8E3 e destaque quente #D59A54 para ruído e alertas.",
     "dark": "Grafite Obsidiana: superfícies neutras equilibradas sem dominante cromática e destaque azul técnico.",
