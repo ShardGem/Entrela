@@ -167,12 +167,20 @@ class MainWindow(QMainWindow):
             shots = 8192
         self.page_settings.spin_shots.setValue(shots)
         self.page_simulation.config_panel.spin_shots.setValue(shots)
+        self.page_simulation.config_panel.set_mode("advanced")
+        for sec_key in ("system", "hamiltonian", "evolution"):
+            self.page_simulation.config_panel.sections[sec_key].set_expanded(True, animate=False)
         self._factory_workbench = dict(editor=self.page_circuit.editor.draft_state(), simulation={
             "controls": self.page_simulation.config_panel.coletar_tudo(), "initial": "zero", "order": 2,
-            "mode": "guided", "section": "system", "name": "", "description": ""})
+            "mode": "advanced", "expanded_sections": ["system", "hamiltonian", "evolution"],
+            "section": "system", "name": "", "description": ""})
         self._restore_workspace()
         self._refresh_history()
+        from gui.controllers.scale import ScaleController
+        self.scale_controller = ScaleController(self)
         self._restore_preferences()
+        self.scale_controller.adapt_window_to_monitor()
+        self.scale_controller.sync_indicator()
         QApplication.instance().styleHints().colorSchemeChanged.connect(self._system_theme_changed)
         self._refresh_library()
         # Capture the pristine controls before recovering any user-owned draft.
@@ -184,6 +192,9 @@ class MainWindow(QMainWindow):
         self.page_catalog.configurations_requested.connect(self._show_saved_configurations)
         self.page_history.use_config_requested.connect(self.projects.use_configuration)
         self.page_results.edit_config_requested.connect(lambda: self.projects.use_configuration(self._current_experiment.id) if self._current_experiment else None)
+        self.page_results.bloch_requested.connect(lambda: self._show_page("bloch"))
+        self.page_results.mitigation_requested.connect(lambda: self._show_page("mitigation"))
+        self.page_results.circuit_inspect_requested.connect(self._open_executed_circuit_view)
         self.page_results.results_tab.frame_requested.connect(self.page_bloch.slider.setValue)
         self.page_bloch.frame_changed.connect(self.page_results.results_tab.select_frame)
         self.job_monitor.open_requested.connect(self.projects.open_completed)
@@ -216,7 +227,6 @@ class MainWindow(QMainWindow):
         self.sidebar = Sidebar()
         self.sidebar.brand_box.hide()
         workspace_layout.addWidget(self.sidebar)
-        self.sidebar.hide()
         right = QWidget()
         body = QVBoxLayout(right)
         body.setContentsMargins(0, 0, 0, 0)
@@ -287,12 +297,16 @@ class MainWindow(QMainWindow):
         self.setStatusBar(QStatusBar())
 
     def _build_help(self):
-        self.help_dock = QDockWidget("Ajuda contextual", self)
+        from gui.widgets.contextual_help import ContextualHelpPanel
+        self.help_dock = QDockWidget("Guia contextual", self)
         self.help_dock.setObjectName("ScientificHelp")
-        self.help_dock.setMinimumWidth(300)
+        self.help_dock.setMinimumWidth(340)
         self.help_browser = QTextBrowser()
         self.help_browser.setHtml(WELCOME_HTML)
-        self.help_dock.setWidget(self.help_browser)
+        self.help_browser.hide()
+        self.contextual_help = ContextualHelpPanel(self)
+        self.contextual_help.open_learning_requested.connect(lambda: self._show_page("docs"))
+        self.help_dock.setWidget(self.contextual_help)
         self.addDockWidget(Qt.RightDockWidgetArea, self.help_dock)
         self.help_dock.hide()
 
@@ -314,6 +328,10 @@ class MainWindow(QMainWindow):
         self.job_monitor.cancel_requested.connect(self._cancel_simulation)
         self.sidebar.compact_requested.connect(self._toggle_sidebar)
         self.sidebar.navigate.connect(self.navigation.open_page)
+        self.topbar.sidebar_toggle_requested.connect(lambda: self._toggle_sidebar(not self.sidebar._compact))
+        self.topbar.zoom_in_requested.connect(lambda: self.scale_controller.zoom_in() if hasattr(self, "scale_controller") else None)
+        self.topbar.zoom_out_requested.connect(lambda: self.scale_controller.zoom_out() if hasattr(self, "scale_controller") else None)
+        self.topbar.zoom_reset_requested.connect(lambda: self.scale_controller.reset_zoom() if hasattr(self, "scale_controller") else None)
         self.page_history.configure_requested.connect(lambda: self._show_page("simulation"))
         self.topbar.help_requested.connect(lambda: self._show_help(self.navigation.help_topic()))
         self.topbar.commands_requested.connect(self._open_commands)
@@ -342,6 +360,7 @@ class MainWindow(QMainWindow):
         self.page_dashboard.tutorial_requested.connect(self._begin_tutorial)
         self.page_dashboard.experiment_selected.connect(self._open_experiment)
         self.page_examples.example_requested.connect(self._load_example)
+        self.page_examples.run_example_requested.connect(self._load_and_run_example)
         self.page_examples.tutorial_requested.connect(self._begin_tutorial)
         self.page_history.experiment_selected.connect(self._open_experiment)
         self.page_history.detail_requested.connect(self._request_history_detail)
@@ -404,8 +423,10 @@ class MainWindow(QMainWindow):
         for key, callback in [
             ("Ctrl+N", self._new_experiment),
             ("Ctrl+O", self._import_experiment),
+            ("Ctrl+Shift+P", self._open_commands),
+            ("Ctrl+B", lambda: self._toggle_sidebar(not self.sidebar._compact)),
             ("Ctrl+Return", self._run_active_context),
-            ("F1", lambda: self._show_help("Início")),
+            ("F1", lambda: self._show_help(self.navigation.help_topic())),
             ("F11", self._toggle_presentation),
         ]:
             shortcut = QShortcut(QKeySequence(key), self)
@@ -503,25 +524,18 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Abra o laboratório ou um estudo para executar a configuração desse contexto.")
 
     def _show_help(self, topic):
-        aliases = {
-            "J — acoplamento": "Hamiltoniano",
-            "h — campo": "Hamiltoniano",
-            "Estado inicial": "Qubits",
-            "Tempo total (ℏ=1)": "Evolução",
-            "Passos Trotter": "Evolução",
-            "Ordem Suzuki": "Evolução",
-            "Despolarização 1q": "Ruído",
-            "Despolarização 2q": "Ruído",
-            "Modelo de ruído": "Ruído",
-            "Duração de porta 1q": "Ruído",
-            "Duração de porta 2q": "Ruído",
-        }
-        topic = aliases.get(topic, topic)
+        if hasattr(self, "contextual_help"):
+            self.contextual_help.show_topic(topic)
         if self.width() < 1250:
             self.help_dock.setFloating(True)
         self.help_dock.show()
-        self.help_browser.scrollToAnchor(topic)
-        self.help_browser.find(topic)
+        self.help_dock.raise_()
+
+    def _open_executed_circuit_view(self):
+        if self._current_experiment is None:
+            return
+        self.page_workspace._apply_route("circuit:inspect", True)
+        self.navigation.show("circuit")
 
     def _show_page(self, key):
         self.navigation.show(key)
@@ -557,8 +571,11 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(
                 "Rascunho anterior inválido; configuração padrão carregada."
             )
-        mode = self.settings.value("workspace/mode", "guided")
-        panel.set_mode(mode if mode in ("guided", "advanced") else "guided")
+        mode = self.settings.value("workspace/mode", "advanced")
+        panel.set_mode(mode if mode in ("guided", "advanced") else "advanced")
+        if panel.current_mode == "advanced":
+            for sec_key in ("system", "hamiltonian", "evolution"):
+                panel.sections[sec_key].set_expanded(True, animate=False)
         self._draft_baseline = panel.get_config()
         self._loading_draft = False
 
@@ -675,6 +692,13 @@ class MainWindow(QMainWindow):
         self._apply_draft(cfg, example.title + " · cópia")
         self.page_simulation.config_panel.set_section("system")
         self._show_page("simulation")
+
+    def _load_and_run_example(self, identifier):
+        if self._current_worker is not None:
+            return
+        self._load_example(identifier)
+        if self._pending_example_id == identifier:
+            self._run_simulation()
 
     def _set_default_shots(self, value):
         self.settings.setValue("shots", value)
@@ -868,9 +892,14 @@ class MainWindow(QMainWindow):
             self._draft_baseline = experiment.config
             self._draft_dirty = False
         self.tutorial.record_run(experiment)
-        self._display_experiment(experiment)
+        self._display_experiment(experiment, newly_computed=True)
         self._autosave_current()
         self._show_page("results")
+        snapshots = len(experiment.result.states or []) or (1 if experiment.result.final_state is not None else 0)
+        self.statusBar().showMessage(
+            f"Simulação concluída · Estatísticas e Esfera de Bloch 3D atualizadas ({snapshots} etapa{'s' if snapshots != 1 else ''}).",
+            6000,
+        )
 
     def _on_mitigation(self, analysis):
         if self._current_worker and self._current_worker.isInterruptionRequested():
@@ -943,11 +972,16 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'drafts'):
             owner = self.projects.active_id if hasattr(self, 'projects') else None
             self.drafts.set_source('work:' + owner if owner else None)
+        if hasattr(self.sidebar, "set_experiment_context"):
+            self.sidebar.set_experiment_context(None)
+        if hasattr(self.page_workspace, "notify_experiment_state"):
+            self.page_workspace.notify_experiment_state(None)
         self._refresh_library()
         self._refresh_documentation()
 
-    def _display_experiment(self, experiment):
-        self.page_settings.set_preview_source(experiment, self._experiment_name(experiment))
+    def _display_experiment(self, experiment, *, newly_computed: bool = False):
+        exp_title = self._experiment_name(experiment)
+        self.page_settings.set_preview_source(experiment, exp_title)
         self.page_results.show_experiment(experiment)
         self.page_results.set_saved(not self._unsaved_result and any(e.id == experiment.id for e in self._history))
         self.page_bloch.load_statevectors(
@@ -957,16 +991,22 @@ class MainWindow(QMainWindow):
             time_unit=experiment.result.metadata.get("time_unit", "adimensional (ℏ=1)"),
         )
         self.page_bloch.set_experiment(experiment)
-        self.page_circuit.show_experiment(experiment, self._experiment_name(experiment))
+        self.page_circuit.show_experiment(experiment, exp_title)
         self.page_analysis.load_experiment(experiment)
         if hasattr(self, "drafts"):
             self.drafts.set_source(experiment.id)
         self.page_mitigation.load_experiment(experiment)
         self._refresh_library()
-        self.page_simulation.set_experiment(experiment,self._experiment_name(experiment))
+        self.page_simulation.set_experiment(experiment, exp_title)
         if hasattr(self.page_workspace, "set_selected_experiment"):
-            self.page_workspace.set_selected_experiment(self._experiment_name(experiment),
-                                                       "circuit" if experiment.config.circuit is not None else "hamiltonian")
+            self.page_workspace.set_selected_experiment(
+                exp_title,
+                "circuit" if experiment.config.circuit is not None else "hamiltonian",
+            )
+        if hasattr(self.page_workspace, "notify_experiment_state"):
+            self.page_workspace.notify_experiment_state(experiment, newly_computed=newly_computed)
+        if hasattr(self.sidebar, "set_experiment_context"):
+            self.sidebar.set_experiment_context(experiment, exp_title, newly_computed=newly_computed)
         if self._current_worker:
             self.page_mitigation.set_running(True)
         self.page_analysis.set_running(self._current_worker is not None)
@@ -1773,11 +1813,14 @@ class MainWindow(QMainWindow):
         except (ValueError, TypeError):
             self.page_comparison.apply_view_preferences({})
         page = self.page_bloch
-        blockers = [QSignalBlocker(widget) for widget in (page.speed_combo, page.loop, page.trails)]
+        blockers = [QSignalBlocker(widget) for widget in (page.speed_combo, page.loop, page.trails, page.state_labels_check)]
         speed = self.settings.value("bloch/speed", "1x")
         page.speed_combo.setCurrentText(speed if speed in ("0.5x", "1x", "2x", "4x") else "1x")
         page.loop.setChecked(self.settings.value("bloch/loop", False, type=bool))
         page.trails.setChecked(self.settings.value("bloch/trails", True, type=bool))
+        labels_on = self.settings.value("bloch/state_labels", True, type=bool)
+        page.state_labels_check.setChecked(labels_on)
+        page.canvas.set_state_labels_visible(labels_on)
         del blockers
         try:
             page.apply_view_preferences(json.loads(self.settings.value('bloch/view', '{}')))
@@ -1807,6 +1850,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("bloch/speed", page.speed_combo.currentText())
         self.settings.setValue("bloch/loop", page.loop.isChecked())
         self.settings.setValue("bloch/trails", page.trails.isChecked())
+        self.settings.setValue("bloch/state_labels", page.state_labels_check.isChecked())
         self.settings.setValue('bloch/view', json.dumps(page.collect_view_preferences()))
         if page.precomputed_bloch:
             self.settings.setValue("bloch/focus", page.focus_combo.currentData())
@@ -1856,6 +1900,8 @@ class MainWindow(QMainWindow):
             selection_mode = table.selectionMode()
             configure_table(table, sortable=table.isSortingEnabled())
             table.setSelectionMode(selection_mode)
+        if hasattr(self, "scale_controller"):
+            self.scale_controller.sync_indicator()
         self._adaptive_sidebar()
 
     def _reset_preferences(self):

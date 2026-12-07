@@ -6,8 +6,8 @@ import json
 import math
 from textwrap import fill
 import unicodedata
-from PySide6.QtCore import Qt, Signal, QSignalBlocker, QMimeData, QEvent, QTimer, QSize, QItemSelectionModel
-from PySide6.QtGui import QUndoStack, QUndoCommand, QKeySequence, QAction
+from PySide6.QtCore import Qt, Signal, QSignalBlocker, QMimeData, QEvent, QTimer, QSize, QPoint, QItemSelectionModel
+from PySide6.QtGui import QUndoStack, QUndoCommand, QKeySequence, QAction, QDrag, QPixmap, QPainter, QColor
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -41,14 +41,14 @@ from core.circuit_document import (
     parse_angle,
 )
 from core.types import ExperimentConfig, SystemConfig, SimulationProtocol, NoiseConfig
-from gui.widgets.circuit_canvas import CircuitCanvas
+from gui.widgets.circuit_canvas import CircuitCanvas, GATE_DRAG_MIME
 from gui.widgets.button import PrimaryButton, SecondaryButton, GhostButton
 from gui.widgets.content_tabs import ContentTabs
 from gui.widgets.circuit_evidence import CircuitEvidence
 from gui.widgets.scientific_input import ScientificSpinBox
 from gui.widgets.flow_layout import FlowLayout
 from gui.widgets.collapsible import CollapsibleSection
-from gui.widgets.circuit_guidance import GATE_NAMES, ANGLE_HELP, PHASE_HELP, TEMPLATES, QUICK_START
+from gui.widgets.circuit_guidance import GATE_NAMES, GATE_ALIASES, ANGLE_HELP, PHASE_HELP, TEMPLATES, QUICK_START
 from gui.icons import get_icon
 from gui.theme import PALETTE
 from data.circuit_library import CircuitLibrary
@@ -70,16 +70,60 @@ def _search_text(text):
 
 
 class GatePaletteButton(SecondaryButton):
-    """Reserve enough space for the symbol and its readable name."""
+    """Reserve enough space for the symbol and its readable name, and support dragging onto wires."""
+
+    def __init__(self, text: str, gate_name: str = "", parent=None):
+        super().__init__(text, parent=parent)
+        self.gate_name = gate_name
+        self._drag_origin: QPoint | None = None
+
     def sizeHint(self):
         self.ensurePolished()
         metrics = self.fontMetrics()
         lines = self.text().splitlines() or [""]
-        return QSize(max(metrics.horizontalAdvance(line) for line in lines)+32,
-                     len(lines)*metrics.lineSpacing()+16)
+        return QSize(
+            max(metrics.horizontalAdvance(line) for line in lines) + 28,
+            len(lines) * metrics.lineSpacing() + 14,
+        )
 
     def minimumSizeHint(self):
         return self.sizeHint()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and self.isEnabled():
+            self._drag_origin = event.position().toPoint()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if (
+            self.gate_name
+            and self.isEnabled()
+            and self._drag_origin is not None
+            and (event.buttons() & Qt.LeftButton)
+            and (event.position().toPoint() - self._drag_origin).manhattanLength() >= QApplication.startDragDistance()
+        ):
+            self._drag_origin = None
+            self.setDown(False)
+            drag = QDrag(self)
+            mime = QMimeData()
+            mime.setData(GATE_DRAG_MIME, self.gate_name.encode("utf-8"))
+            drag.setMimeData(mime)
+            pix = QPixmap(76, 44)
+            pix.fill(Qt.transparent)
+            painter = QPainter(pix)
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setBrush(QColor(PALETTE.surface_active))
+            painter.setPen(QColor(PALETTE.primary))
+            painter.drawRoundedRect(1, 1, 74, 42, 7, 7)
+            painter.setPen(QColor(PALETTE.text))
+            symbol = "CNOT" if self.gate_name == "cx" else self.gate_name.upper()
+            painter.drawText(pix.rect(), Qt.AlignCenter, symbol)
+            painter.end()
+            drag.setPixmap(pix)
+            drag.setHotSpot(QPoint(38, 22))
+            drag.exec(Qt.CopyAction)
+            return
+        super().mouseMoveEvent(event)
 
 
 class DocumentChange(QUndoCommand):
@@ -181,6 +225,17 @@ class CircuitEditor(QWidget):
         self.qubits.setAccessibleName("Quantidade de qubits do editor")
         self.qubits.setToolTip("Quantidade de linhas do circuito. q0 é o primeiro qubit; a numeração começa em zero. Use de 1 a 6.")
         toolbar.add_group(QLabel("Qubits"), self.qubits)
+        self.target_qubit = QSpinBox()
+        self.target_qubit.setRange(0, 1)
+        self.target_qubit.setValue(0)
+        self.target_qubit.setPrefix("q")
+        self.target_qubit.setAccessibleName("Qubit alvo para novas portas")
+        self.target_qubit.setToolTip(
+            "Escolha em qual linha (q0, q1, …) as próximas portas clicadas na paleta serão inseridas. "
+            "Você também pode clicar diretamente na linha do qubit no desenho ou arrastar a porta até ela!"
+        )
+        toolbar.add_group(QLabel("Inserir em"), self.target_qubit)
+        self._updating_inspector_fields = False
         self.phase = QLineEdit("0")
         self.phase.setMaximumWidth(125)
         self.phase.setAccessibleName("Fase global em radianos")
@@ -342,13 +397,16 @@ class CircuitEditor(QWidget):
         self.palette_buttons = {}
         for i, name in enumerate(GATES):
             symbol, title = GATE_NAMES[name]
-            button = GatePaletteButton(symbol + "\n" + fill(title, width=12))
+            button = GatePaletteButton(symbol + "\n" + fill(title, width=13), gate_name=name)
             family = ('controlled' if name in GATE_CATEGORIES['Controladas'] else
                       'rotation' if name in ('rx', 'ry', 'rz', 'rxx', 'ryy', 'rzz', 'u') else
                       'phase' if name in ('s', 'sdg', 't', 'tdg', 'z', 'p') else 'basic')
             button.setProperty('gateFamily', family)
             button.setAccessibleName(f"Adicionar {symbol}: {title}")
-            button.setToolTip(GATE_HELP[name] + "\nAdicionar após a seleção.")
+            button.setToolTip(
+                GATE_HELP[name]
+                + "\nClique para inserir no qubit alvo ativo ou arraste diretamente até o fio desejado."
+            )
             button.clicked.connect(lambda _, n=name: self._add(n))
             palette_body.addWidget(button, i // 2, i % 2)
             self.palette_buttons[name] = button
@@ -357,10 +415,10 @@ class CircuitEditor(QWidget):
         palette_layout.setContentsMargins(0, 0, 0, 0)
         palette_layout.setSpacing(6)
         self.gate_search = QLineEdit()
-        self.gate_search.setPlaceholderText("Buscar porta…")
+        self.gate_search.setPlaceholderText("Buscar CNOT, H, NOT, Toffoli, RX…")
         self.gate_search.setAccessibleName("Buscar portas por nome ou símbolo")
         self.gate_search.setClearButtonEnabled(True)
-        self.gate_search.setToolTip("Busque pelo nome ou símbolo, como Hadamard, rotação ou CX.")
+        self.gate_search.setToolTip("Busque pelo nome ou símbolo, como CNOT, Hadamard, NOT, Toffoli ou rotação.")
         palette_layout.addWidget(self.gate_search)
         self.gate_category = QComboBox()
         self.gate_category.setAccessibleName("Categoria de portas")
@@ -401,24 +459,26 @@ class CircuitEditor(QWidget):
         self.creation_help.header.setParent(self)
         self.creation_help.header.show()
         files.addWidget(self.creation_help.header)
-        palette_panel.setMinimumWidth(180)
-        palette_panel.setMaximumWidth(270)
+        palette_panel.setMinimumWidth(185)
+        palette_panel.setMaximumWidth(275)
         self.scene_splitter.addWidget(palette_panel)
         self.canvas = CircuitCanvas(editable=True)
         self.canvas.setMinimumWidth(220)
         self.canvas.zoom_changed.connect(self._sync_zoom)
+        self.canvas.wire_selected.connect(self._on_wire_clicked)
+        self.target_qubit.valueChanged.connect(self.canvas.set_active_qubit)
         self.operation_views = QTabWidget()
         self.operation_views.setDocumentMode(True)
         self.drawing_stage = QSplitter(Qt.Vertical)
         self.drawing_stage.setChildrenCollapsible(False)
-        self.drawing_stage.setHandleWidth(3)
+        self.drawing_stage.setHandleWidth(4)
         self.evidence = CircuitEvidence()
         self.evidence.results_requested.connect(self.results_requested.emit)
         self.drawing_stage.addWidget(self.canvas)
         self.drawing_stage.addWidget(self.evidence)
-        self.drawing_stage.setStretchFactor(0, 3)
+        self.drawing_stage.setStretchFactor(0, 5)
         self.drawing_stage.setStretchFactor(1, 1)
-        self.drawing_stage.setSizes([500, 240])
+        self.drawing_stage.setSizes([580, 160])
         self.operation_views.addTab(self.drawing_stage, "Desenho")
         operations_panel = QWidget()
         operations_layout = QVBoxLayout(operations_panel)
@@ -437,8 +497,10 @@ class CircuitEditor(QWidget):
         self.scene_splitter.addWidget(self.operation_views)
         self.operations_list.itemSelectionChanged.connect(self._select_from_list)
         self.canvas.operations_selected.connect(self._select_many)
-        # A scene must not be cleared while Qt is dispatching a gate's release event.
+        # A scene must not be cleared while Qt is dispatching a gate's release/drop event.
         self.canvas.move_requested.connect(self._reorder, Qt.QueuedConnection)
+        self.canvas.gate_relocated.connect(self._relocate_gate, Qt.QueuedConnection)
+        self.canvas.gate_dropped.connect(self._drop_gate, Qt.QueuedConnection)
         inspector = QWidget()
         form_body = QVBoxLayout(inspector)
         self.selection_label = QLabel("Adicione uma porta ou selecione no desenho.")
@@ -625,7 +687,7 @@ class CircuitEditor(QWidget):
         execution_scroll.setWidget(execution_options)
         self.inspector_tabs.addTab(execution_scroll, "Execução")
         self.message = QLabel(
-            "Até 200 portas · Ctrl+clique seleciona várias · Ctrl+C/V copia e cola · arraste para reordenar."
+            "Arraste portas da paleta para q0, q1… · clique num fio para escolher o alvo · arraste portas na vertical/horizontal para trocar de qubit ou reordenar."
         )
         self.message.setWordWrap(True)
         self.message.setTextFormat(Qt.PlainText)
@@ -652,6 +714,10 @@ class CircuitEditor(QWidget):
         execution.addWidget(self.run)
         root.addWidget(self.execution_bar)
         self.gate_type.currentTextChanged.connect(self._show_fields)
+        for spin_field in self.qubit_fields:
+            spin_field.valueChanged.connect(self._on_inspector_qubit_changed)
+        for angle_field in self.param_fields:
+            angle_field.returnPressed.connect(self._apply_gate)
         self.qubits.valueChanged.connect(self._change_qubits)
         self.noise.toggled.connect(self._update_noise_fields)
         self.noise_kind.currentIndexChanged.connect(self._update_noise_fields)
@@ -793,8 +859,12 @@ class CircuitEditor(QWidget):
         query = _search_text(self.gate_search.text().strip())
         category = self.gate_category.currentData()
         allowed = GATE_CATEGORIES[category] if category else GATES
-        self._visible_gates = [name for name in GATES if name in allowed
-                               and query in _search_text(" ".join((name, *GATE_NAMES[name], GATE_HELP[name])))]
+        self._visible_gates = [
+            name
+            for name in GATES
+            if name in allowed
+            and query in _search_text(" ".join((name, *GATE_NAMES[name], GATE_ALIASES.get(name, ""), GATE_HELP[name])))
+        ]
         self._layout_gate_palette()
         self.palette_scroll.verticalScrollBar().setValue(0)
 
@@ -1010,14 +1080,19 @@ class CircuitEditor(QWidget):
     def _set_document(self, document):
         self.document = document
         self.selected = min(self.selected, len(document.gates) - 1)
-        blockers = [QSignalBlocker(self.qubits), QSignalBlocker(self.phase)]
+        blockers = [QSignalBlocker(self.qubits), QSignalBlocker(self.phase), QSignalBlocker(self.target_qubit)]
         self.qubits.setValue(document.num_qubits)
+        self.target_qubit.setRange(0, max(0, document.num_qubits - 1))
+        if self.target_qubit.value() >= document.num_qubits:
+            self.target_qubit.setValue(max(0, document.num_qubits - 1))
+        self.canvas.active_qubit = self.target_qubit.value()
         self.phase.setText(repr(float(document.global_phase)))
         self.phase.setCursorPosition(0)
         self.phase.setToolTip(PHASE_HELP + " Valor atual: " + repr(float(document.global_phase)) + " rad.")
         del blockers
         for field in self.qubit_fields:
-            field.setRange(0, document.num_qubits - 1)
+            with QSignalBlocker(field):
+                field.setRange(0, document.num_qubits - 1)
         for name, button in self.palette_buttons.items():
             button.setEnabled(GATES[name][1] <= document.num_qubits)
         self.canvas.description = f"Fase global: {document.global_phase!r} rad; {document.num_qubits} qubits; medição final na base Z."
@@ -1072,22 +1147,27 @@ class CircuitEditor(QWidget):
             self.canvas.select_operations(self.selected_indices)
         self._sync_operation_list()
         if self.selected < 0:
-            self.selection_label.setText("Adicione uma porta pela paleta.")
+            self.selection_label.setText(f"Fio alvo: q{self.target_qubit.value()} · adicione ou arraste uma porta.")
             self.gate_matrix.clear()
             self.gate_dependencies.clear()
             self._show_fields()
             return
         gate = self.document.gates[self.selected]
+        symbol, _ = GATE_NAMES[gate.name]
         self.selection_label.setText(
-            f"Porta {self.selected + 1} de {len(self.document.gates)} · {gate.name.upper()}"
+            f"Porta {self.selected + 1} de {len(self.document.gates)} · {symbol}"
             + (f" · {len(self.selected_indices)} selecionadas" if len(self.selected_indices) > 1 else "")
         )
-        self.gate_type.setCurrentText(gate.name)
-        for i, value in enumerate(gate.qubits):
-            self.qubit_fields[i].setValue(value)
-        for i, value in enumerate(gate.parameters):
-            # Compact drawing labels must never round editable scientific values.
-            self.param_fields[i].setText(repr(float(value)))
+        self._updating_inspector_fields = True
+        try:
+            self.gate_type.setCurrentText(gate.name)
+            for i, value in enumerate(gate.qubits):
+                self.qubit_fields[i].setValue(value)
+            for i, value in enumerate(gate.parameters):
+                # Compact drawing labels must never round editable scientific values.
+                self.param_fields[i].setText(repr(float(value)))
+        finally:
+            self._updating_inspector_fields = False
         self._show_matrix(gate)
         self._show_fields()
 
@@ -1127,16 +1207,96 @@ class CircuitEditor(QWidget):
         for i, w in enumerate(self.param_fields):
             self.gate_form.setRowVisible(w, i < nparams)
 
-    def _add(self, name):
+    def _on_wire_clicked(self, qubit: int):
+        if 0 <= qubit < self.document.num_qubits:
+            self.target_qubit.setValue(qubit)
+            if self.selected < 0:
+                self.selection_label.setText(f"Fio alvo: q{qubit} · clique ou arraste uma porta para inserir aqui.")
+            self.message.setText(f"Fio q{qubit} selecionado como alvo para novas portas.")
+
+    def _qubits_for_new_gate(self, arity: int, primary_qubit: int, num_qubits: int) -> tuple[int, ...]:
+        base = max(0, min(num_qubits - 1, int(primary_qubit)))
+        chosen = [base]
+        for step in range(1, num_qubits):
+            if len(chosen) >= arity:
+                break
+            candidate = (base + step) % num_qubits
+            if candidate not in chosen:
+                chosen.append(candidate)
+        return tuple(chosen[:arity])
+
+    def _add(self, name, target_qubit=None, insert_index=None):
+        if name not in GATES:
+            return
         _, arity, nparams = GATES[name]
-        gate = CircuitGate(name, tuple(range(arity)), tuple([math.pi / 2] * nparams))
-        index = self.selected + 1 if self.selected >= 0 else len(self.document.gates)
+        num_q = max(self.document.num_qubits, arity)
+        base_q = self.target_qubit.value() if target_qubit is None else int(target_qubit)
+        qubits = self._qubits_for_new_gate(arity, base_q, num_q)
+        gate = CircuitGate(name, qubits, tuple([math.pi / 2] * nparams))
+        if insert_index is None:
+            index = self.selected + 1 if self.selected >= 0 else len(self.document.gates)
+        else:
+            index = max(0, min(len(self.document.gates), int(insert_index)))
         gates = list(self.document.gates)
         gates.insert(index, gate)
         self.selected = index
+        symbol, _ = GATE_NAMES[name]
         self.replace_document(
-            replace(self.document, gates=tuple(gates)), "Adicionar " + name.upper()
+            replace(self.document, num_qubits=num_q, gates=tuple(gates)),
+            f"Adicionar {symbol} em {', '.join('q' + str(q) for q in qubits)}",
         )
+
+    def _drop_gate(self, name: str, target_qubit: int, insert_index: int):
+        self.target_qubit.setValue(max(0, min(self.document.num_qubits - 1, int(target_qubit))))
+        self._add(name, target_qubit=target_qubit, insert_index=insert_index)
+
+    def _relocate_gate(self, source: int, target_col: int, slot: int, new_qubit: int):
+        if not (0 <= source < len(self.document.gates)):
+            return
+        if not (0 <= new_qubit < self.document.num_qubits):
+            return
+        gates = list(self.document.gates)
+        gate = gates.pop(source)
+        qubits = list(gate.qubits)
+        slot = max(0, min(len(qubits) - 1, int(slot)))
+        if new_qubit in qubits:
+            other = qubits.index(new_qubit)
+            qubits[slot], qubits[other] = qubits[other], qubits[slot]
+        else:
+            qubits[slot] = new_qubit
+        updated = replace(gate, qubits=tuple(qubits))
+        dest = max(0, min(len(gates), int(target_col)))
+        gates.insert(dest, updated)
+        if tuple(gates) == self.document.gates:
+            return
+        self.target_qubit.setValue(new_qubit)
+        self.selected = dest
+        symbol, _ = GATE_NAMES[updated.name]
+        self.replace_document(
+            replace(self.document, gates=tuple(gates)),
+            f"Mover {symbol} para {', '.join('q' + str(q) for q in updated.qubits)}",
+        )
+
+    def _on_inspector_qubit_changed(self, *_):
+        if self._updating_inspector_fields or self.selected < 0 or self.selected >= len(self.document.gates):
+            return
+        name = self.gate_type.currentText()
+        _, arity, nparams = GATES[name]
+        chosen_qubits = tuple(w.value() for w in self.qubit_fields[:arity])
+        if len(set(chosen_qubits)) != arity:
+            return
+        current = self.document.gates[self.selected]
+        if current.name == name and current.qubits == chosen_qubits:
+            return
+        try:
+            params = tuple(parse_angle(w.text()) for w in self.param_fields[:nparams])
+            gates = list(self.document.gates)
+            gates[self.selected] = CircuitGate(name, chosen_qubits, params)
+            self.replace_document(
+                replace(self.document, gates=tuple(gates)), "Mover porta de qubit"
+            )
+        except ValueError:
+            pass
 
     def _apply_gate(self):
         if self.selected < 0:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QEvent, QTimer
 from PySide6.QtWidgets import (
-    QFrame, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QWidget, QPushButton
+    QFrame, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QWidget, QPushButton, QScrollArea
 )
 
 from gui.icons import get_pixmap
@@ -96,6 +96,7 @@ class MetricGrid(QWidget):
         super().__init__(parent)
         self.cards = tuple(cards)
         self._columns = 0
+        self._watched_viewport = None
         self._grid = QGridLayout(self)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setSpacing(16)
@@ -105,11 +106,30 @@ class MetricGrid(QWidget):
         self._reflow_timer.timeout.connect(self._reflow)
         self._reflow()
 
+    def _available_width(self) -> int:
+        parent = self.parentWidget()
+        while parent is not None:
+            if isinstance(parent, QScrollArea):
+                vp = parent.viewport()
+                if self._watched_viewport is not vp:
+                    if self._watched_viewport is not None:
+                        self._watched_viewport.removeEventFilter(self)
+                    self._watched_viewport = vp
+                    self._watched_viewport.installEventFilter(self)
+                body = parent.widget()
+                margins = body.layout().contentsMargins() if body and body.layout() else None
+                pad = (margins.left() + margins.right()) if margins else 44
+                return max(0, vp.width() - pad)
+            parent = parent.parentWidget()
+        return self.width()
+
     def _reflow(self):
-        card_width = max(200, self.fontMetrics().horizontalAdvance('Fidelidade ao circuito') + 48)
+        natural = max((card.minimumSizeHint().width() for card in self.cards), default=200)
+        card_width = max(200, natural, self.fontMetrics().horizontalAdvance('Fidelidade ao circuito') + 48)
+        avail = self._available_width()
         gap = self._grid.spacing()
         columns = next((n for n in (len(self.cards), 2, 1)
-                        if self.width() >= n * card_width + (n - 1) * gap), 1)
+                        if avail >= n * card_width + (n - 1) * gap), 1)
         if columns == self._columns:
             return
         while self._grid.count():
@@ -120,6 +140,15 @@ class MetricGrid(QWidget):
             self._grid.addWidget(card, index // columns, index % columns)
         self._columns = columns
         self.updateGeometry()
+
+    def eventFilter(self, watched, event):
+        if watched is self._watched_viewport and event.type() == QEvent.Resize:
+            self._reflow_timer.start()
+        return super().eventFilter(watched, event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._reflow_timer.start()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

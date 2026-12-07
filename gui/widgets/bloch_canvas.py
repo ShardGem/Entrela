@@ -1,4 +1,4 @@
-"""Bloch scene and bounded camera. Drawing and playback never move the camera."""
+"""Bloch scene with basis state markers, live probabilities/purity labels and bounded camera."""
 
 import math
 from itertools import product
@@ -9,6 +9,10 @@ from matplotlib.figure import Figure
 from gui.theme import PALETTE
 from gui.widgets.figure_canvas import StableFigureCanvas
 from gui.widgets.bloch_projection import BlochAxes3D
+
+
+def _local_purity(bvec) -> float:
+    return 0.5 * (1.0 + float(np.dot(bvec, bvec)))
 
 
 class BlochCanvas(StableFigureCanvas):
@@ -26,12 +30,19 @@ class BlochCanvas(StableFigureCanvas):
         self.fig.subplots_adjust(0, 0, 1, 1)
         self._sphere_centers = []
         self._line_handles = []
+        self._tip_handles = []
+        self._proj_handles = []
         self._ideal_handles = []
         self._trail_lines = []
         self._trail_data = []
         self._axis_artists = []
+        self._axis_text_artists = set()
+        self._state_label_artists = []
+        self._caption_handles = []
         self._qubit_artists = []
+        self._last_vectors = None
         self.axes_visible = True
+        self.state_labels_visible = True
         self.mouse_enabled = True
         self.zoom = 1.0
         self.focus = -1
@@ -48,8 +59,8 @@ class BlochCanvas(StableFigureCanvas):
         self.mpl_connect("button_release_event", self._end_drag)
         self.mpl_connect("figure_leave_event", self._end_drag)
         self.setToolTip(
-            "Roda: zoom · arrastar com botão esquerdo: girar · botão central: mover. "
-            "Clique na esfera em foco para mostrar todos os qubits; Restaurar câmera também desfoca."
+            "Roda: zoom · arrastar com botão esquerdo: girar · Shift+arrastar ou botão central: mover. "
+            "Clique numa esfera para selecionar ou focar."
         )
 
     def _configure_axes(self):
@@ -63,25 +74,43 @@ class BlochCanvas(StableFigureCanvas):
         if not 1 <= num_qubits <= 6:
             raise ValueError("São suportados de 1 a 6 qubits")
         self.selected_qubit = -1
+        self._last_vectors = None
         self.ax.clear()
         self._configure_axes()
         columns = min(self.MAX_QUBITS_PER_ROW, num_qubits)
         rows = int(np.ceil(num_qubits / columns))
+        spacing = 3.25
         self._sphere_centers = [
             (
-                (q % columns - (columns - 1) / 2) * 3.5,
+                (q % columns - (columns - 1) / 2) * spacing,
                 0.0,
-                ((rows - 1) / 2 - q // columns) * 3.5,
+                ((rows - 1) / 2 - q // columns) * spacing,
             )
             for q in range(num_qubits)
         ]
         self._line_handles = []
+        self._tip_handles = []
+        self._proj_handles = []
         self._ideal_handles = []
         self._trail_lines = []
         self._trail_data = []
         self._axis_artists = []
+        self._axis_text_artists = set()
+        self._state_label_artists = []
+        self._caption_handles = []
         self._qubit_artists = []
+
         u, v = np.meshgrid(np.linspace(0, 2 * np.pi, 49), np.linspace(0, np.pi, 25))
+        ring_t = np.linspace(0, 2 * np.pi, 73)
+        pole_specs = (
+            ((0.0, 0.0, 1.28), "Z · |0⟩"),
+            ((0.0, 0.0, -1.28), "|1⟩"),
+            ((1.34, 0.0, 0.0), "X · |+⟩ (+1)"),
+            ((-1.32, 0.0, 0.0), "|−⟩ (−1)"),
+            ((0.0, 1.34, 0.0), "Y · |+i⟩ (+i)"),
+            ((0.0, -1.32, 0.0), "|−i⟩ (−i)"),
+        )
+
         for q, c in enumerate(self._sphere_centers):
             color = getattr(PALETTE, f"q{q + 1}")
             artists = []
@@ -90,32 +119,109 @@ class BlochCanvas(StableFigureCanvas):
                 c[1] + np.sin(u) * np.sin(v),
                 c[2] + np.cos(v),
                 color=PALETTE.border_strong,
-                rstride=4, cstride=6,
-                linewidth=0.35,
-                alpha=0.4,
+                rstride=4,
+                cstride=6,
+                linewidth=0.38,
+                alpha=0.38,
             )
             artists.append(wire)
+
+            # Círculo equatorial destacado no plano XY para leitura de fase
+            (eq_ring,) = self.ax.plot(
+                c[0] + np.cos(ring_t),
+                c[1] + np.sin(ring_t),
+                np.full_like(ring_t, c[2]),
+                color=PALETTE.border_strong,
+                linewidth=0.95,
+                alpha=0.68,
+            )
+            artists.append(eq_ring)
+
             axes_start = len(self._axis_artists)
             for axis, label in enumerate("XYZ"):
-                end = np.array(c)
-                end[axis] += 1.3
+                neg = np.array(c, dtype=float)
+                pos = np.array(c, dtype=float)
+                neg[axis] -= 1.12
+                pos[axis] += 1.16
                 self._axis_artists.extend(
-                    self.ax.plot(*zip(c, end), color=PALETTE.text_dim, linewidth=0.7)
+                    self.ax.plot(
+                        *zip(neg, pos),
+                        color=PALETTE.text_dim,
+                        linewidth=0.75,
+                        alpha=0.75,
+                    )
                 )
-                self._axis_artists.append(
-                    self.ax.text(*end, label, color=PALETTE.text_muted, fontsize=9)
-                )
+                if label in ("X", "Y", "Z"):
+                    tip_pos = np.array(c, dtype=float)
+                    tip_pos[axis] += 1.34 if label != "Z" else 1.30
+                    txt = self.ax.text(
+                        *tip_pos,
+                        label,
+                        color=PALETTE.text_dim,
+                        fontsize=8,
+                        ha="center",
+                        va="center",
+                    )
+                    self._axis_artists.append(txt)
+                    self._axis_text_artists.add(txt)
             artists.extend(self._axis_artists[axes_start:])
-            artists.append(
-                self.ax.text(c[0], c[1], c[2] - 1.45, f"q{q}", color=color, ha="center")
+
+            # Estados de base nos 6 polos da esfera (|0⟩, |1⟩, |+⟩/+1, |−⟩/−1, |+i⟩/+i, |−i⟩/−i)
+            labels_start = len(self._state_label_artists)
+            for offset, text in pole_specs:
+                pt = np.array(c, dtype=float) + np.array(offset, dtype=float)
+                is_pole = "|0⟩" in text or text == "|1⟩"
+                art = self.ax.text(
+                    *pt,
+                    text,
+                    color=PALETTE.text if is_pole else PALETTE.text_muted,
+                    fontsize=8.5 if is_pole else 7.5,
+                    fontweight="bold" if is_pole else "normal",
+                    ha="center",
+                    va="center",
+                )
+                self._state_label_artists.append(art)
+            artists.extend(self._state_label_artists[labels_start:])
+
+            caption = self.ax.text(
+                c[0],
+                c[1],
+                c[2] - 1.54,
+                f"q{q}",
+                color=color,
+                fontsize=9.5,
+                fontweight="bold",
+                ha="center",
+                va="top",
+            )
+            self._caption_handles.append(caption)
+            artists.append(caption)
+
+            (proj,) = self.ax.plot(
+                [],
+                [],
+                [],
+                ":",
+                color=color,
+                linewidth=1.0,
+                alpha=0.6,
             )
             (line,) = self.ax.plot(
                 [],
                 [],
                 [],
                 color=color,
-                linewidth=3,
-                label="Simulado" if q == 0 else None,
+                linewidth=3.2,
+                label="Estado simulado" if q == 0 else None,
+            )
+            (tip,) = self.ax.plot(
+                [],
+                [],
+                [],
+                marker="o",
+                markersize=6.5,
+                color=color,
+                linestyle="None",
             )
             (ideal,) = self.ax.plot(
                 [],
@@ -124,22 +230,27 @@ class BlochCanvas(StableFigureCanvas):
                 "--",
                 color=PALETTE.text,
                 linewidth=1.8,
-                label="Circuito ideal" if q == 0 else None,
+                label="Referência sem ruído" if q == 0 else None,
             )
-            (trail,) = self.ax.plot([], [], [], color=color, alpha=0.55, linewidth=1.2)
+            (trail,) = self.ax.plot([], [], [], color=color, alpha=0.58, linewidth=1.3)
+
+            self._proj_handles.append(proj)
             self._line_handles.append(line)
+            self._tip_handles.append(tip)
             self._ideal_handles.append(ideal)
             self._trail_lines.append(trail)
             self._trail_data.append([])
-            artists.extend((line, ideal, trail))
+            artists.extend((proj, line, tip, ideal, trail))
             self._qubit_artists.append(artists)
+
         self.ax.legend(
             loc="upper left",
-            bbox_to_anchor=(0.01, 0.99),
+            bbox_to_anchor=(0.015, 0.985),
             bbox_transform=self.fig.transFigure,
-            facecolor=PALETTE.surface,
+            facecolor=PALETTE.bg_elevated,
+            edgecolor=PALETTE.border,
             labelcolor=PALETTE.text,
-            fontsize=9,
+            fontsize=8.5,
         )
         self.set_axes_visible(self.axes_visible)
         self.focus = -1
@@ -148,8 +259,8 @@ class BlochCanvas(StableFigureCanvas):
     def _bounds(self):
         centers = np.array(self._sphere_centers or [(0.0, 0.0, 0.0)], dtype=float)
         if 0 <= self.focus < len(centers):
-            return centers[self.focus].copy(), np.full(3, 1.7)
-        low, high = centers.min(axis=0) - 1.8, centers.max(axis=0) + 1.8
+            return centers[self.focus].copy(), np.full(3, 1.65)
+        low, high = centers.min(axis=0) - 1.72, centers.max(axis=0) + 1.72
         return (low + high) / 2, (high - low) / 2
 
     def _apply_camera(self):
@@ -178,7 +289,7 @@ class BlochCanvas(StableFigureCanvas):
                 center[2] - half[2], center[2] + half[2], emit=False, auto=False
             )
             # set_box_aspect normalizes its ndarray argument in-place.
-            self.ax.set_box_aspect(base_half.copy(), zoom=1.45)
+            self.ax.set_box_aspect(base_half.copy(), zoom=1.56)
             self.ax.set_proj_type(self.projection)
             self._sync_visibility()
         finally:
@@ -326,7 +437,7 @@ class BlochCanvas(StableFigureCanvas):
     def select_qubit(self, index):
         self.selected_qubit = index if 0 <= index < len(self._sphere_centers) else -1
         for q, artists in enumerate(self._qubit_artists):
-            artists[0].set_linewidth(0.6 if q == self.selected_qubit else 0.35)
+            artists[0].set_linewidth(0.7 if q == self.selected_qubit else 0.38)
             artists[0].set_color(
                 getattr(PALETTE, f"q{q + 1}")
                 if q == self.selected_qubit
@@ -373,6 +484,24 @@ class BlochCanvas(StableFigureCanvas):
         self._sync_visibility()
         self.draw_idle()
 
+    def set_state_labels_visible(self, visible):
+        self.state_labels_visible = bool(visible)
+        self._refresh_captions()
+        self._sync_visibility()
+        self.draw_idle()
+
+    def _refresh_captions(self):
+        for q, caption in enumerate(self._caption_handles):
+            if self.state_labels_visible and self._last_vectors is not None and q < len(self._last_vectors):
+                vec = self._last_vectors[q]
+                z = float(vec[2])
+                p0 = max(0.0, min(1.0, 0.5 * (1.0 + z))) * 100.0
+                p1 = max(0.0, min(1.0, 0.5 * (1.0 - z))) * 100.0
+                pur = _local_purity(vec) * 100.0
+                caption.set_text(f"q{q} · |0⟩:{p0:.0f}% |1⟩:{p1:.0f}%\nPureza {pur:.0f}%")
+            else:
+                caption.set_text(f"q{q}")
+
     def reset_camera(self):
         self._end_drag()
         self.focus = -1
@@ -392,9 +521,23 @@ class BlochCanvas(StableFigureCanvas):
     def update_frame(
         self, bloch_vectors, record_trail=True, ideal_vectors=None, history=None
     ):
+        self._last_vectors = bloch_vectors
         for q, c in enumerate(self._sphere_centers):
-            end = np.array(c) + bloch_vectors[q]
+            vec = np.asarray(bloch_vectors[q], dtype=float)
+            end = np.array(c) + vec
             self._line_handles[q].set_data_3d(*zip(c, end))
+            self._tip_handles[q].set_data_3d([end[0]], [end[1]], [end[2]])
+
+            if self.state_labels_visible and float(np.linalg.norm(vec)) > 0.04:
+                eq_pt = np.array([end[0], end[1], c[2]])
+                self._proj_handles[q].set_data_3d(
+                    [c[0], eq_pt[0], end[0]],
+                    [c[1], eq_pt[1], end[1]],
+                    [c[2], eq_pt[2], end[2]],
+                )
+            else:
+                self._proj_handles[q].set_data_3d([], [], [])
+
             if ideal_vectors is not None:
                 self._ideal_handles[q].set_data_3d(
                     *zip(c, np.array(c) + ideal_vectors[q])
@@ -410,6 +553,7 @@ class BlochCanvas(StableFigureCanvas):
             self._trail_data[q] = self._trail_data[q][-80:]
             points = self._trail_data[q]
             self._trail_lines[q].set_data_3d(*zip(*points) if points else ([], [], []))
+        self._refresh_captions()
         self.draw_idle()
 
     def camera_state(self):
@@ -443,11 +587,22 @@ class BlochCanvas(StableFigureCanvas):
 
     def _sync_visibility(self):
         axes = set(self._axis_artists)
+        axis_texts = getattr(self, "_axis_text_artists", set())
+        state_labels = set(self._state_label_artists)
+        projections = set(self._proj_handles)
         for q, artists in enumerate(self._qubit_artists):
+            in_focus = self.focus in (-1, q)
             for artist in artists:
-                artist.set_visible(
-                    self.focus in (-1, q) and (self.axes_visible or artist not in axes)
-                )
+                if not in_focus:
+                    artist.set_visible(False)
+                elif artist in axis_texts:
+                    artist.set_visible(self.axes_visible and not self.state_labels_visible)
+                elif artist in axes:
+                    artist.set_visible(self.axes_visible)
+                elif artist in state_labels or artist in projections:
+                    artist.set_visible(self.state_labels_visible)
+                else:
+                    artist.set_visible(True)
         legend = self.ax.get_legend()
         if legend and legend.get_lines():
             legend.get_lines()[0].set_color(
@@ -461,7 +616,7 @@ class BlochCanvas(StableFigureCanvas):
                 np.array(center) + offset
                 for q, center in enumerate(self._sphere_centers)
                 if self.focus in (-1, q)
-                for offset in product((-1.55, 1.55), repeat=3)
+                for offset in product((-1.62, 1.62), repeat=3)
             ]
         )
 
@@ -473,8 +628,6 @@ class BlochCanvas(StableFigureCanvas):
         points = self.scene_corners()
         homogeneous = np.column_stack((points, np.ones(len(points))))
         center, _ = self._bounds()
-        # Reuse the current projection to evaluate centered candidate zooms.
-        # Uniform scaling about the data center equals scaling all data limits.
         translation = np.eye(4)
         translation[:3, 3] = self._pan
         centered = self.ax.get_proj() @ translation

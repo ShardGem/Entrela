@@ -27,38 +27,53 @@ class MitigationPage(PageBase):
             "Extrapolação de um observável Z com fatores efetivos 1, 3 e 5.",
             parent,
         )
+        from PySide6.QtWidgets import QHBoxLayout
+        from gui.design_system import Surface
         self.has_experiment = False
-        self.context = QLabel("Execute ou abra um experimento.")
-        self.body().addWidget(self.context)
+        config_card = Surface("Protocolo de extrapolação (ZNE)", "Dobramento unitário com fatores efetivos λ = 1, 3 e 5 sobre o observável ⟨Z⟩.")
+        self.context = QLabel("Execute ou abra um experimento ruidoso para habilitar a mitigação.")
+        self.context.setObjectName("ExecutionIdentity")
+        self.context.setWordWrap(True)
+        config_card.add(self.context)
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.qubit = QSpinBox()
+        self.qubit.setPrefix("q")
+        self.qubit.setMaximumWidth(220)
         self.method = QComboBox()
-        self.method.addItem("Linear", "linear")
-        self.method.addItem("Quadrático", "quadratic")
+        self.method.addItem("Linear (2 parâmetros · menor variância)", "linear")
+        self.method.addItem("Quadrático (3 parâmetros · captura curvatura)", "quadratic")
+        self.method.setMaximumWidth(360)
         self.shots = QSpinBox()
         self.shots.setRange(1, 1_000_000)
         self.shots.setValue(8192)
+        self.shots.setMaximumWidth(220)
         self.shots.setToolTip(
             "Medições independentes por fator. Mais shots reduzem flutuações de amostragem, "
             "mas não eliminam viés do modelo ou da extrapolação."
         )
         form.addRow("Qubit observado (q0 à direita)", self.qubit)
-        form.addRow("Ajuste", self.method)
-        form.addRow("Shots por fator", self.shots)
-        self.body().addLayout(form)
+        form.addRow("Modelo de ajuste", self.method)
+        form.addRow("Shots por fator de ruído", self.shots)
+        config_card.body().addLayout(form)
         self.sampling_advice = QLabel()
         self.sampling_advice.setWordWrap(True)
         self.sampling_advice.setAccessibleName("Orientação sobre quantidade de shots")
         self.shots.valueChanged.connect(self._update_sampling_advice)
-        self.body().addWidget(self.sampling_advice)
+        config_card.add(self.sampling_advice)
         self._update_sampling_advice(self.shots.value())
-        self.btn_run = PrimaryButton("Executar ZNE")
+        run_row = QHBoxLayout()
+        self.btn_run = PrimaryButton("Executar ZNE", icon="play")
+        self.btn_run.setMinimumWidth(200)
         self.btn_run.clicked.connect(
             lambda: self.run_requested.emit(
                 self.qubit.value(), self.method.currentData(), self.shots.value()
             )
         )
-        self.body().addWidget(self.btn_run)
+        run_row.addWidget(self.btn_run)
+        run_row.addStretch(1)
+        config_card.body().addLayout(run_row)
+        self.body().addWidget(config_card)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
             ["Fator\nefetivo", "⟨Z⟩\nobservado", "Erro padrão\nplug-in", "Intervalo Wilson\n95% por fator"]

@@ -82,15 +82,17 @@ class CircuitEvidence(QFrame):
         self.context.setToolTip(self.context.text())
         if self.plot is None:
             self.plot = MplCanvas()
-            self.plot._layout_minimum = QSize(200, 110)
-            self.plot.setMinimumSize(200, 110)
+            self.plot._layout_minimum = QSize(220, 130)
+            self.plot.setMinimumSize(220, 130)
             self.data_layout.insertWidget(0, self.plot, 3)
         draw_histograms(self.plot.fig, [experiment.result.counts], frequency=True, colors=(PALETTE.primary,))
         ax = self.plot.fig.axes[0]
-        ax.set_title('Frequências de medição registradas')
+        ax.set_title('Frequências de medição registradas', fontsize=10)
         if ax.get_legend() is not None:
             ax.get_legend().remove()
         style_figure(self.plot.fig)
+        self.plot.fig.set_layout_engine(None)
+        self.plot.fig.subplots_adjust(left=0.16, right=0.97, top=0.80, bottom=0.25)
         self.plot.draw_idle()
         for field, raw in zip(self.values, (experiment.result.fidelity, experiment.result.purity, experiment.config.shots)):
             field.setText(quantity(raw))

@@ -21,6 +21,9 @@ class CollapsibleSection(QFrame):
         self.header.setCheckable(True)
         self.header.setChecked(expanded)
         self.header.setAccessibleName(title)
+        self.header.setMinimumWidth(0)
+        from PySide6.QtWidgets import QSizePolicy
+        self.header.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.header.clicked.connect(self._toggle)
         layout.addWidget(self.header)
         self.summary = QLabel()

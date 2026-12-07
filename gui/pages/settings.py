@@ -70,7 +70,7 @@ class SettingsPage(PageBase):
         self.category.currentIndexChanged.connect(self.category_list.setCurrentRow)
         self.category.currentIndexChanged.connect(self.sections.setCurrentIndex)
         self.theme = self._combo(THEME_CHOICES)
-        self.accent = self._combo((('Padrão do tema', 'theme'), ('Ciano · Entrela', 'cyan'), ('Azul', 'blue'), ('Violeta', 'violet'), ('Verde', 'green')))
+        self.accent = self._combo((('Padrão do tema', 'theme'), ('Ciano · Entrela', 'cyan'), ('Âmbar · Instrumentação', 'amber'), ('Azul', 'blue'), ('Violeta', 'violet'), ('Verde', 'green')))
         self.theme_description = QLabel()
         self.theme_description.setWordWrap(True)
         self.theme_description.setObjectName('FieldHint')
@@ -79,19 +79,18 @@ class SettingsPage(PageBase):
         self.font_size = QSpinBox()
         self.font_size.setRange(11, 24)
         self.font_size.setSuffix(' px')
-        self.font_size.setToolTip('Tamanho base da interface. Títulos e textos auxiliares acompanham esta escala.')
-        self.theme.setToolTip('O modo automático acompanha a preferência de cores informada pelo sistema operacional.')
-        self.accent.setToolTip('Padrão do tema usa o ciano suave no Azul Entrela. As demais opções personalizam o destaque sem alterar os dados.')
+        self.font_size.setToolTip('Tamanho base da interface (atalhos: Ctrl + aumenta, Ctrl - diminui, Ctrl 0 restaura).')
+        self.theme.setToolTip('Escolha entre seis perfis científicos otimizados ou acompanhe o sistema operacional.')
+        self.accent.setToolTip('Padrão do tema usa o destaque nativo de cada perfil. As demais opções personalizam o destaque sem alterar os dados.')
         self.density.setToolTip('Ajusta os espaços de botões, formulários e tabelas. Não altera a escala dos dados.')
         self.presentation = QCheckBox('Modo de apresentação')
         self.presentation.setToolTip('Usa fonte maior e navegação compacta. F11 alterna a tela cheia.')
-        self.compact = QCheckBox('Menu estreito com nomes')
-        self.compact.setToolTip('Preferência mantida para compatibilidade com perfis anteriores. A navegação atual usa o cabeçalho global.')
-        self.compact.hide()
+        self.compact = QCheckBox('Menu lateral compacto')
+        self.compact.setToolTip('Recolhe a barra de navegação lateral para ganhar mais largura horizontal (atalho: Ctrl+B).')
         self._card('Aparência', [
             ('Tema', self.theme), ('Sobre o tema', self.theme_description), ('Cor de destaque', self.accent),
-            ('Tamanho do texto', self.font_size), ('Densidade', self.density),
-            ('Navegação', self.compact), ('Apresentação', self.presentation),
+            ('Tamanho do texto (Ctrl + / Ctrl -)', self.font_size), ('Densidade', self.density),
+            ('Navegação lateral', self.compact), ('Apresentação', self.presentation),
         ])
         self.reduce_motion = QCheckBox('Reduzir animações')
         self.reduce_motion.setToolTip('Desativa transições de navegação e animações decorativas. A reprodução científica continua disponível nos controles 3D.')
@@ -195,8 +194,6 @@ class SettingsPage(PageBase):
         form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         form.setVerticalSpacing(12)
         for label, widget in rows:
-            if widget is self.compact:
-                continue  # Perfil legado preservado; a navegação atual usa o cabeçalho.
             widget.setAccessibleName(label)
             form.addRow(label, widget)
         card.add_layout(form)

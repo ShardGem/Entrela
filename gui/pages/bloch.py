@@ -130,10 +130,11 @@ class BlochPage(PageBase):
         self.btn_stop = GhostButton("Reiniciar")
         self.btn_stop.setToolTip("Volta ao primeiro snapshot; a câmera mantém sua posição.")
         self.btn_stop.clicked.connect(self._stop)
-        self.btn_prev = GhostButton("Anterior")
+        from gui.widgets.button import SecondaryButton
+        self.btn_prev = SecondaryButton("Anterior")
         self.btn_prev.setToolTip("Snapshot anterior")
         self.btn_prev.clicked.connect(self._prev)
-        self.btn_next = GhostButton("Próximo")
+        self.btn_next = SecondaryButton("Próximo")
         self.btn_next.setToolTip("Próximo snapshot")
         self.btn_next.clicked.connect(self._next)
         self.speed_combo = QComboBox()
@@ -185,7 +186,14 @@ class BlochPage(PageBase):
         self.axes_check = QCheckBox("Eixos X, Y, Z")
         self.axes_check.setChecked(True)
         self.axes_check.toggled.connect(self.canvas.set_axes_visible)
-        for w in (self.overlay, self.trails, self.axes_check):
+        self.state_labels_check = QCheckBox("Valores na esfera (|0⟩, |1⟩, ±1, ±i e %)")
+        self.state_labels_check.setChecked(True)
+        self.state_labels_check.setToolTip(
+            "Exibe diretamente na esfera 3D os polos |0⟩ e |1⟩, estados ±1 e ±i, projeções e probabilidades/% de pureza."
+        )
+        self.state_labels_check.toggled.connect(self.canvas.set_state_labels_visible)
+        self.state_labels_check.toggled.connect(lambda *_: self.preferences_changed.emit())
+        for w in (self.overlay, self.trails, self.axes_check, self.state_labels_check):
             self.camera_panel.options_layout.addWidget(w)
         self.probabilities_canvas = MplCanvas(height=4)
         self.probabilities_canvas.mpl_connect("motion_notify_event", self._hover_probability)
@@ -201,37 +209,85 @@ class BlochPage(PageBase):
         self.visual_tabs.tabBar().hide()
         self.visual_choice = QComboBox()
         self.visual_choice.setAccessibleName('Visualização do snapshot')
-        self.visual_choice.addItems(['Esfera de Bloch', 'Probabilidades no instante', 'Estado global no instante'])
+        self.visual_choice.addItems(['Esfera de Bloch 3D', 'Probabilidades no instante', 'Estado global no instante'])
         self.visual_choice.currentIndexChanged.connect(self.visual_tabs.setCurrentIndex)
         self.visual_tabs.currentChanged.connect(self.visual_choice.setCurrentIndex)
         self.visual_tabs.currentChanged.connect(self._refresh_ui)
         self.visual_tabs.currentChanged.connect(self._visual_mode_changed)
         self.stage_splitter = QSplitter(Qt.Horizontal)
         self.stage_splitter.setChildrenCollapsible(False)
-        self.stage_splitter.setHandleWidth(3)
+        self.stage_splitter.setHandleWidth(4)
         self.stage_splitter.addWidget(self.visual_tabs)
         self.inspector = QWidget()
         inspector_layout = QVBoxLayout(self.inspector)
         inspector_layout.setContentsMargins(8, 0, 0, 0)
+        inspector_layout.setSpacing(6)
         self.inspector_selector = QComboBox()
         self.inspector_selector.setAccessibleName("Conteúdo do inspetor da visualização")
         self.local_qubit = QLabel('Selecione um qubit para inspecionar X, Y, Z e pureza local.')
         self.local_qubit.setObjectName('ExecutionIdentity')
         self.local_qubit.setWordWrap(True)
         self.local_qubit.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        inspector_layout.addWidget(self.visual_choice)
-        inspector_layout.addWidget(self.focus_combo)
-        inspector_layout.addWidget(self.local_qubit)
-        self.overlay.setText('Mesmo circuito sem ruído')
-        self.trails.setText('Trajetória dos snapshots')
-        for option in (self.overlay, self.trails, self.axes_check):
-            inspector_layout.addWidget(option)
+        self.local_qubit.hide()
+
+        top_combos = QHBoxLayout()
+        top_combos.setSpacing(6)
+        top_combos.addWidget(self.visual_choice, 1)
+        top_combos.addWidget(self.focus_combo, 1)
+        inspector_layout.addLayout(top_combos)
+
+        self.overlay.setText('Referência sem ruído')
+        self.trails.setText('Trajetória')
+        layers_grid = QGridLayout()
+        layers_grid.setContentsMargins(0, 0, 0, 0)
+        layers_grid.setHorizontalSpacing(8)
+        layers_grid.setVerticalSpacing(4)
+        layers_grid.addWidget(self.state_labels_check, 0, 0, 1, 2)
+        layers_grid.addWidget(self.overlay, 1, 0)
+        layers_grid.addWidget(self.trails, 1, 1)
+        layers_grid.addWidget(self.axes_check, 2, 0)
+        inspector_layout.addLayout(layers_grid)
+
+        self.telemetry_card = QFrame()
+        self.telemetry_card.setObjectName("TelemetryCard")
+        telem_layout = QVBoxLayout(self.telemetry_card)
+        telem_layout.setContentsMargins(10, 8, 10, 8)
+        telem_layout.setSpacing(5)
+        self.live_step_badge = QLabel("ANÁLISE AO VIVO DA ETAPA")
+        self.live_step_badge.setObjectName("Eyebrow")
+        self.live_operation_label = QLabel("Execute uma simulação para acompanhar cada etapa.")
+        self.live_operation_label.setObjectName("ExecutionIdentity")
+        self.live_operation_label.setWordWrap(True)
+        self.live_operation_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.live_global_summary = QLabel()
+        self.live_global_summary.setObjectName("FieldHint")
+        self.live_global_summary.setWordWrap(True)
+        self.live_global_summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
+
+        self.live_qubits_scroll = QScrollArea()
+        self.live_qubits_scroll.setWidgetResizable(True)
+        self.live_qubits_scroll.setFrameShape(QFrame.NoFrame)
+        self.live_qubits_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.live_qubits_scroll.setMinimumHeight(148)
+        self.live_qubits_holder = QWidget()
+        self.live_qubits_layout = QVBoxLayout(self.live_qubits_holder)
+        self.live_qubits_layout.setContentsMargins(0, 2, 4, 2)
+        self.live_qubits_layout.setSpacing(6)
+        self.live_qubits_scroll.setWidget(self.live_qubits_holder)
+        self._live_qubit_cards = []
+
+        telem_layout.addWidget(self.live_step_badge)
+        telem_layout.addWidget(self.live_operation_label)
+        telem_layout.addWidget(self.live_global_summary)
+        telem_layout.addWidget(self.live_qubits_scroll, 1)
+        inspector_layout.addWidget(self.telemetry_card, 2)
+
         inspector_layout.addWidget(self.inspector_selector)
         self.inspector_tabs = ContentTabs()
         self.inspector_tabs.tabBar().hide()
         inspector_layout.addWidget(self.inspector_tabs, 1)
-        self.inspector.setMinimumWidth(280)
-        self.inspector.setMaximumWidth(430)
+        self.inspector.setMinimumWidth(315)
+        self.inspector.setMaximumWidth(480)
         self.camera_scroll = QScrollArea()
         self.camera_scroll.setWidgetResizable(True)
         self.camera_scroll.setMinimumWidth(235)
@@ -243,7 +299,7 @@ class BlochPage(PageBase):
         self.stage_splitter.addWidget(self.inspector)
         self.stage_splitter.setStretchFactor(0, 1)
         self.stage_splitter.setStretchFactor(1, 0)
-        self.stage_splitter.setSizes([900, 320])
+        self.stage_splitter.setSizes([860, 410])
         layout.addWidget(self.stage_splitter, 1)
         self.slider = QSlider(Qt.Horizontal)
         self.slider.setMaximum(0)
@@ -350,7 +406,7 @@ class BlochPage(PageBase):
 
     def _adapt_transport(self):
         if not hasattr(self, 'snapshot_label'): return
-        compact = self.width() < 1180*max(1,self.font().pixelSize()/15)
+        compact = self.width() < 980*max(1,self.font().pixelSize()/15)
         self.selection_label.setVisible(not compact)
         self.speed_label.setVisible(not compact)
         self.loop.setVisible(not compact)
@@ -358,11 +414,13 @@ class BlochPage(PageBase):
         for button, text, icon in [(self.btn_play,'Reproduzir','pause' if self.playing else 'play'),
             (self.btn_stop,'Reiniciar','history'), (self.btn_prev,'Anterior','prev'), (self.btn_next,'Próximo','next'),
             (self.maximize_button,'Ampliar visualização','expand'), (self.camera_toggle,'Inspetor','settings')]:
-            button.setText('' if compact else text)
+            keep_label = button in (self.btn_prev, self.btn_next) and self.width() >= 760
+            button.setText('' if (compact and not keep_label) else text)
             button.setAccessibleName(text)
             button.setToolTip(text)
             button._icon_name = icon
-            button.setIcon(get_icon(icon, PALETTE.action_on if button is self.btn_play else PALETTE.primary))
+            icon_color = PALETTE.action_on if button is self.btn_play else (PALETTE.text if button in (self.btn_prev, self.btn_next) else PALETTE.primary)
+            button.setIcon(get_icon(icon, icon_color))
         if self.precomputed_bloch: self._refresh_ui()
 
     def _camera_chosen(self, *_):
@@ -462,6 +520,27 @@ class BlochPage(PageBase):
             panel = QubitInfoPanel(q)
             layout.addWidget(panel, q, 0)
             self._qubit_panels.append(panel)
+
+        while self.live_qubits_layout.count():
+            item = self.live_qubits_layout.takeAt(0)
+            if item.widget():
+                item.widget().hide()
+                item.widget().deleteLater()
+        self._live_qubit_cards = []
+        for q in range(self.num_qubits):
+            q_frame = QFrame()
+            q_frame.setObjectName("QubitLiveCard")
+            q_box = QVBoxLayout(q_frame)
+            q_box.setContentsMargins(10, 7, 10, 7)
+            q_box.setSpacing(2)
+            q_label = QLabel()
+            q_label.setWordWrap(True)
+            q_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            q_box.addWidget(q_label)
+            self.live_qubits_layout.addWidget(q_frame)
+            self._live_qubit_cards.append((q_frame, q_label))
+        self.live_qubits_layout.addStretch(1)
+
         self.slider.blockSignals(True)
         self.slider.setMaximum(len(self.precomputed_bloch) - 1)
         self.slider.setValue(0)
@@ -663,6 +742,7 @@ class BlochPage(PageBase):
             self.probabilities_canvas.draw_idle()
             self._probability_plot_key = plot_key
         self._update_local_qubit()
+        self._update_live_telemetry(idx)
         self.metrics.select_snapshot(idx)
         self.state_inspector.set_state(
             self.original_svs[idx],
@@ -671,6 +751,111 @@ class BlochPage(PageBase):
         )
         self._render_timeline()
         self.frame_changed.emit(idx)
+
+    def _update_live_telemetry(self, idx: int):
+        if not self.precomputed_bloch or idx < 0 or idx >= len(self.precomputed_bloch):
+            return
+        total = len(self.precomputed_bloch)
+        self.live_step_badge.setText(f"ETAPA {idx + 1} DE {total} · ESTATÍSTICAS AO VIVO")
+
+        # 1. Identifica a operação ou passo temporal desta etapa
+        op_title = f"Instante {idx + 1}"
+        if getattr(self, "final_only", False):
+            op_title = "Estado final calculado"
+        elif self._experiment is not None:
+            cfg = self._experiment.config
+            if idx == 0:
+                op_title = (
+                    "Início: registrador em |0…0⟩"
+                    if cfg.circuit is not None
+                    else f"Preparação inicial ({cfg.system.initial_state.upper()}) antes da evolução"
+                )
+            elif cfg.circuit is not None and idx <= len(cfg.circuit.gates):
+                from gui.widgets.circuit_guidance import GATE_NAMES
+                gate = cfg.circuit.gates[idx - 1]
+                sym, g_title = GATE_NAMES.get(gate.name, (gate.name.upper(), ""))
+                q_str = " → ".join(f"q{q}" for q in gate.qubits) if gate.name in ("cx", "cy", "cz", "ch", "ccx") else ", ".join(f"q{q}" for q in gate.qubits)
+                ang_str = f" ({', '.join(f'{p:.3g} rad' for p in gate.parameters)})" if gate.parameters else ""
+                op_title = f"Após Porta {idx}: {sym} ({q_str}){ang_str}"
+            else:
+                t_val = self.times[idx] if self.times is not None else idx
+                op_title = f"Camada Suzuki–Trotter {idx}/{cfg.protocol.trotter_steps} · t = {t_val:.4g} (ℏ=1)"
+        elif self.times is not None:
+            op_title = f"Coordenada t = {self.times[idx]:.4g} ({self.time_unit})"
+        self.live_operation_label.setText(op_title)
+
+        # 2. Pureza global, fidelidade instantânea e diagnóstico físico
+        state = self.original_svs[idx]
+        arr = np.asarray(state.data)
+        global_purity = 1.0 if arr.ndim == 1 else float(np.real(np.trace(arr @ arr)))
+        global_pur_pct = max(0.0, min(100.0, global_purity * 100.0))
+
+        fid_txt = ""
+        if self.ideal_states and idx < len(self.ideal_states):
+            from qiskit.quantum_info import state_fidelity
+            try:
+                inst_fid = float(state_fidelity(state, self.ideal_states[idx]))
+                fid_txt = f"Fidelidade ao ideal: {inst_fid * 100:.1f}% ({inst_fid:.4f}) · "
+            except Exception:
+                pass
+
+        vectors = self.precomputed_bloch[idx]
+        prev_vectors = self.precomputed_bloch[idx - 1] if idx > 0 else None
+        local_purities = [purity_from_bloch(v) for v in vectors]
+        min_local_pur = min(local_purities) if local_purities else 1.0
+
+        if global_purity >= 0.995 and self.num_qubits > 1 and min_local_pur < 0.97:
+            diagnosis = "Emaranhamento ativo: sistema global puro, subsistemas locais mistos."
+        elif global_purity < 0.985:
+            diagnosis = "Mistura / decoerência com o ambiente (pureza global < 100%)."
+        else:
+            diagnosis = "Estado global puro e localmente coerente."
+
+        # Top bitstrings mais prováveis neste instante
+        probs = self.snapshot_probabilities[idx]
+        top_indices = np.argsort(probs)[::-1][:3]
+        top_bits = " · ".join(
+            f"|{format(int(i), f'0{self.num_qubits}b')}⟩ {probs[int(i)] * 100:.1f}%"
+            for i in top_indices
+            if probs[int(i)] >= 0.005
+        )
+        self.live_global_summary.setText(
+            f"{fid_txt}Pureza global: {global_pur_pct:.1f}% ({global_purity:.4f})\n"
+            f"Medição Z global: {top_bits}\n"
+            f"Diagnóstico: {diagnosis}"
+        )
+
+        # 3. Cartões ao vivo de cada qubit com P(|0⟩), P(|1⟩), % de pureza, (X,Y,Z) e Δ vs etapa anterior
+        for q, (frame_box, label) in enumerate(self._live_qubit_cards):
+            visible = self.canvas.focus in (-1, q)
+            frame_box.setVisible(visible)
+            if not visible:
+                continue
+            vec = vectors[q]
+            x, y, z = float(vec[0]), float(vec[1]), float(vec[2])
+            r_norm = float(np.linalg.norm(vec))
+            p0 = max(0.0, min(1.0, 0.5 * (1.0 + z))) * 100.0
+            p1 = max(0.0, min(1.0, 0.5 * (1.0 - z))) * 100.0
+            l_pur = local_purities[q] * 100.0
+
+            delta_line = "Início da trajetória"
+            if prev_vectors is not None:
+                pv = prev_vectors[q]
+                dp1 = (0.5 * (1.0 - z) - 0.5 * (1.0 - float(pv[2]))) * 100.0
+                dpur = (local_purities[q] - purity_from_bloch(pv)) * 100.0
+                dvec = float(np.linalg.norm(vec - pv))
+                if dvec < 1e-4:
+                    delta_line = "Δ etapa: inalterado neste passo"
+                else:
+                    delta_line = f"Δ etapa: ΔP(|1⟩) {dp1:+.1f}% · ΔPureza {dpur:+.1f}% · |Δr|={dvec:.3f}"
+
+            selected_mark = " ★ selecionado" if q == self.canvas.selected_qubit else ""
+            label.setText(
+                f"q{q}{selected_mark}  |  P(|0⟩) = {p0:.1f}% · P(|1⟩) = {p1:.1f}%\n"
+                f"Pureza local: {l_pur:.1f}% (|r| = {r_norm:.3f})\n"
+                f"⟨X⟩ {x:+.3f} · ⟨Y⟩ {y:+.3f} · ⟨Z⟩ {z:+.3f}\n"
+                f"{delta_line}"
+            )
 
     def _hover_probability(self, event):
         annotation = self._probability_annotation

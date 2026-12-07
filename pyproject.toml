@@ -23,7 +23,7 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["core*", "data*", "gui*"]
 
-[project.scripts]
+[project.gui-scripts]
 entrela = "gui.application:main"
 
 [tool.setuptools.package-data]

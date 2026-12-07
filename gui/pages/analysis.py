@@ -195,7 +195,7 @@ class AnalysisPage(PageBase):
         self.study_catalog.currentItemChanged.connect(lambda item, previous: self.kind.setCurrentIndex(self.kind.findData(item.data(Qt.UserRole))) if item else None)
         setup.addStretch()
         self.protocol=ProtocolPanel()
-        plan_note = QLabel("Opcional: registre pergunta, hipótese, controles e referência no TCC. Salvar uma revisão guarda o plano; calcular um estudo produz outra evidência, vinculada à execução de origem.")
+        plan_note = QLabel("Opcional: registre pergunta, hipótese, controles e referência. Salvar uma revisão guarda o plano; calcular um estudo produz outra evidência, vinculada à execução de origem.")
         plan_note.setWordWrap(True)
         plan_note.setObjectName("FieldHint")
         planning.addWidget(plan_note)

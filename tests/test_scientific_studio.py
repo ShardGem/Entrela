@@ -36,7 +36,7 @@ def test_scientific_area_has_priority_and_parameters_are_in_the_inspector(window
     assert page.config_panel.external_steps
     assert not page.config_panel._inspector_mode
     assert window.topbar.activities.isVisible()
-    assert window.sidebar.isHidden()
+    assert not window.sidebar.isHidden()
 
 
 def test_editing_preparation_does_not_change_the_evidence_on_the_workbench(window, qt_app):

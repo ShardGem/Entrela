@@ -15,6 +15,7 @@ from gui.widgets.data_table import table_row_height
 ACCENTS = {
     "cyan": (("#58d6ff", "#7ee0ff", "#3fb8e6", "#0d2933"), ("#006e96", "#005779", "#00415c", "#d8eff9")),
     "blue": (("#8ab4ff", "#b0ceff", "#6895df", "#142641"), ("#2457ab", "#19478e", "#11376f", "#e1ebfd")),
+    "amber": (("#f0b35e", "#f8ca88", "#d9983e", "#3a2912"), ("#8c4d00", "#703d00", "#542d00", "#fcebd2")),
     "violet": (("#c1a4ff", "#dac7ff", "#a182df", "#2a1c42"), ("#7340b6", "#60329c", "#4e2780", "#f0e5fb")),
     "green": (("#70dfa6", "#a0efc6", "#4abf88", "#123126"), ("#176b44", "#105838", "#09462b", "#def3e8")),
 }

@@ -10,7 +10,7 @@ class ProtocolPanel(QGroupBox):
     load_requested = Signal(str)
 
     def __init__(self, parent=None):
-        super().__init__("Protocolo experimental e referência no TCC", parent)
+        super().__init__("Protocolo experimental e referência", parent)
         self.loaded = None
         self.setCheckable(True)
         self.setChecked(False)

@@ -115,7 +115,7 @@ class DocumentationPage(PageBase):
         self.close_setup.clicked.connect(self.export_dialog.reject)
         outer.addWidget(self.close_setup)
         self.table=QTableWidget(0,5)
-        self.table.setHorizontalHeaderLabels(["Origem","Resultado / protocolo","Tipo","Referência no TCC","Data"])
+        self.table.setHorizontalHeaderLabels(["Origem","Resultado / protocolo","Tipo","Referência","Data"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setMinimumHeight(220)

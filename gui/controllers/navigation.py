@@ -102,7 +102,7 @@ class NavigationController:
         blocker = QSignalBlocker(w.topbar.project_tabs)
         w.topbar.project_tabs.setCurrentIndex((1 if w.page_dashboard.mode == 'experiments' else 0) if key == 'dashboard' else 1 if key == 'history' else 3 if key == 'documentation' else 2)
         del blocker
-        w.topbar.tools.setVisible(destination == 'dashboard')
+        w.topbar.tools.setVisible(destination == 'dashboard' and w.sidebar.isHidden())
         if hasattr(w, 'layout_controller'):
             w.layout_controller.timer.start()
         w._update_tutorial()

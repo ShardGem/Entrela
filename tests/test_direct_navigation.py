@@ -13,7 +13,7 @@ def settle(app):
 
 
 def test_every_existing_page_has_a_named_direct_access(window, qt_app):
-    assert window.sidebar.isHidden()
+    assert not window.sidebar.isHidden()
     assert [b.text() for b in window.topbar.destinations.values()] == ['Projetos', 'Biblioteca', 'Aprender']
     tools = {a.text() for a in window.topbar.tools.menu().actions()}
     assert {'Editor de circuitos', 'Histórico de execuções', 'Mitigação ZNE', 'Estudos e varreduras', 'Configurações salvas', 'Relatórios e exportações'} <= tools

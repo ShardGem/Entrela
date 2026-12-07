@@ -140,11 +140,35 @@ class ExperimentWorkspace(QWidget):
         self.observation_tabs.setExpanding(False)
         self.observation_tabs.setUsesScrollButtons(True)
         self.observation_tabs.setAccessibleName('Visualizações da execução')
-        for text in ('Medições', 'Evolução', 'Bloch', 'Estado global', 'Dados'):
+        for text in ('Medições e Estatísticas', 'Evolução Temporal', 'Esfera de Bloch 3D', 'Estado Global e Matriz ρ', 'Dados e Circuito'):
             self.observation_tabs.addTab(text)
         root.insertWidget(0, self.observation_tabs)
         self.observation_tabs.currentChanged.connect(self._observation_selected)
+        self._bloch_unseen = False
+        self._bloch_snapshots = 0
         self._apply_route('simulation')
+
+    def notify_experiment_state(self, experiment, *, newly_computed: bool = False):
+        if experiment is None:
+            self._bloch_unseen = False
+            self._bloch_snapshots = 0
+            self.observation_tabs.setTabText(2, 'Esfera de Bloch 3D')
+            return
+        r = experiment.result
+        self._bloch_snapshots = len(r.states or []) or (1 if r.final_state is not None else 0)
+        if newly_computed and self._route != 'bloch':
+            self._bloch_unseen = True
+        self._refresh_bloch_tab_label()
+
+    def _refresh_bloch_tab_label(self):
+        if not hasattr(self, 'observation_tabs'):
+            return
+        if self._bloch_snapshots > 0:
+            prefix = '● ' if self._bloch_unseen else ''
+            suffix = ' · Novo' if self._bloch_unseen else ''
+            self.observation_tabs.setTabText(2, f'{prefix}Esfera de Bloch 3D ({self._bloch_snapshots}){suffix}')
+        else:
+            self.observation_tabs.setTabText(2, 'Esfera de Bloch 3D')
 
     @property
     def current_page_key(self) -> str:
@@ -191,6 +215,9 @@ class ExperimentWorkspace(QWidget):
             page.tabs.tabBar().hide()
             page.tabs.setCurrentWidget({'graphs':page.results_tab, 'data':page.table, 'metadata':page.metadata,
                                        'interpretation':page.interpretation, 'state':page.state_inspector}[detail])
+        if route == 'bloch' and getattr(self, '_bloch_unseen', False):
+            self._bloch_unseen = False
+            self._refresh_bloch_tab_label()
         blocker = QSignalBlocker(self.tabs)
         self.tabs.setCurrentIndex(self._keys.index(key))
         del blocker
@@ -217,7 +244,7 @@ class ExperimentWorkspace(QWidget):
         for widget, key in self._context_actions:
             widget.setVisible(key == self.current_page_key)
         preparation = self._route in ('simulation', 'circuit:edit')
-        compact = self.width() < 1180 * max(1, self.font().pixelSize()/15)
+        compact = self.width() < 820 * max(1, self.font().pixelSize()/15)
         self.toolbar.setVisible(not compact or not self.global_navigation)
         self.selected_label.setVisible(not preparation)
         self.draft_label.hide()

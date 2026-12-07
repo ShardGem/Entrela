@@ -1,88 +1,292 @@
-"""Scientific help, shared by the learning page and contextual dock."""
-WELCOME_HTML = """
-<h1 id="Início">Aprender o Entrela</h1>
-<p>O Laboratório reúne configuração por Hamiltoniano, editor de circuitos, resultados e estados quânticos 3D. Cada ferramenta tem acesso direto pelo nome; em Resultados, selecione gráficos, circuito executado, interpretação e dados.
-O menu lateral mantém os acessos diretos: Laboratório agrupa configuração, editor, resultados e estados 3D; Investigação reúne estudos, ZNE e comparações; Registros reúne histórico, anotações, configurações salvas e relatórios; Aprendizado contém exemplos, conceitos e manual. Início e Preferências permanecem fixos.
-Escolha uma configuração salva ou edite um circuito, execute e consulte os resultados no mesmo ambiente.
-Configurar prepara evoluções por Hamiltoniano; o editor de portas tem seu próprio rascunho e parâmetros.
-Resultados e anotações acompanham a execução selecionada, sem modificar o que você está editando.</p>
-<p>Use Passo a passo para percorrer a configuração guiada ou Todos os parâmetros (modo Avançado) para abrir as seções que precisar.
-Os mesmos controles preservam a configuração ao alternar. O botão Buscar encontra comandos, exemplos e conceitos.</p>
-<p>No modo Avançado, cada categoria pode ser expandida ou recolhida; seu cabeçalho resume os valores.
-Use os botões ? ou a ajuda de cada campo para consultar significado, unidades e limites. A prévia do estado inicial
-é descritiva e ideal; não calcula o efeito do ruído nem substitui uma execução.</p>
-<p>Na configuração, a área central reúne Preparação, Revisão do protocolo e Execução selecionada; os parâmetros ficam no inspetor à direita. A preparação acompanha o rascunho, enquanto a execução selecionada continua mostrando os dados já calculados. Em janelas menores, alterne entre Parâmetros e Área de experimentação. A barra de execução permanece acessível.
-Configurações inválidas indicam o campo a revisar. O menu Exemplos carrega configurações da galeria sem executá-las.</p>
-<p>Nos gráficos de Resultados, escolha Distribuição, Evolução ou Lado a lado. Contagens são amostras de medição; as curvas temporais representam probabilidades calculadas nos snapshots. Mudar a visualização não executa novamente o experimento.</p>
-<h2 id="Circuitos">Criar e consultar circuitos</h2>
-<p>No menu Editor de circuitos, escolha um modelo ou adicione portas pela paleta. q0 identifica o primeiro qubit; controle e alvo são linhas distintas nas operações controladas. Ângulos de rotação são expressos em radianos. A ajuda de cada porta explica a operação. Desfazer e Refazer recuperam alterações; Salvar revisão guarda o circuito na biblioteca. Arquivo permite importar e exportar formatos compatíveis; Editar reúne copiar, recortar, colar, mover e remover portas. O circuito executado, em Resultados, é uma consulta somente de leitura: modificar o rascunho não recalcula a execução selecionada.</p>
-<p>O editor apresenta modelos e portas à esquerda, desenho ou lista de operações no centro e um inspetor à direita. Em janelas menores, alterne entre as abas Portas, Circuito e Inspetor. Na aba Porta do inspetor, consulte e ajuste a operação selecionada; na aba Execução, defina shots, semente e ruído. O botão Inspetor abre esse painel e permite recolhê-lo em telas largas; Executar circuito permanece na base da tela. O botão Resultados mostra contagens e métricas da execução de circuito selecionada abaixo do desenho. Esses dados são gravados: editar o desenho não os recalcula, e uma mudança de circuito recebe um aviso explícito.</p>
-<h2 id="Esfera de Bloch">Estados quânticos e esfera de Bloch</h2>
-<p>A esfera representa o estado reduzido de cada qubit, não o estado global. Selecione uma esfera e use Focar selecionado; clique novamente ou escolha Todos os qubits para desfocar. O inspetor reúne câmera, etapa, estados locais e métricas. O cursor percorre somente snapshots realmente armazenados. Sem snapshots, mostra-se apenas o estado final calculado; não há evolução reconstruída. O Estado global permite distinguir mistura de emaranhamento.</p>
-<h2 id="Configurações">Preferências do espaço de trabalho</h2>
-<p>Escolha uma categoria na lista para configurar aparência, acessibilidade, execução e avisos, exportação ou dados e backup. Tema, texto, densidade e movimento são persistentes e não modificam o experimento. O menu Restaurar permite recuperar a disposição dos painéis ou as preferências padrão. Restaurar backup substitui dados e requer a confirmação apresentada na prévia.</p>
-<h2 id="Qubits">Qubits e estado inicial</h2>
-<p>São suportados de 1 a 6 qubits. |0…0⟩ é o estado zero; |+…+⟩ prepara superposição.
-Bell usa H(q0) e CX(q0,q1), requer dois qubits e possui vetores locais nulos, mesmo sendo globalmente puro.
-Nas bitstrings, q0 fica à direita.</p>
-<h2 id="Hamiltoniano">Hamiltoniano</h2>
-<p>Ising: H=+J ΣZZ+h ΣX. J positivo favorece antialinhamento no termo ZZ; J negativo favorece alinhamento.
-Heisenberg: J Σ(XX+YY+ZZ). XY: J Σ(XX+YY). XXZ: J Σ(XX+YY+0,5ZZ). O campo h só atua no Ising.
-A fronteira periódica fecha cadeias com mais de dois qubits.</p>
-<h2 id="Evolução">Evolução</h2>
-<p>Suzuki–Trotter de ordem 2 ou 4 aproxima a evolução do Hamiltoniano. Mais passos podem reduzir
-o erro de aproximação, mas também adicionam operações sujeitas a ruído. Tempo adimensional, ℏ=1.</p>
-<h2 id="Shots">Shots</h2><p>Número de amostras. Mais shots reduzem incerteza de amostragem, mas não corrigem
-ruído físico. As métricas de estado são calculadas diretamente pelo simulador, não por contagens em uma única base.</p>
-<h2 id="Semente">Semente</h2><p>Inteiro entre 0 e 4294967295. Campo vazio gera uma semente automática,
-registrada no resultado. Reprodução entre versões diferentes não é garantida. Repetir a mesma semente não
-produz observações independentes. Fidelidade e pureza calculadas da matriz densidade do ensemble não ganham
-incerteza estatística pela simples troca da semente de amostragem.</p>
-<h2 id="Ruído">Ruído</h2><p>O caso ideal usa vetores de estado. Com ruído, matrizes densidade representam
-o ensemble. O canal incide nas portas, inclusive de preparação. O ruído térmico usa durações por porta 1q/2q configuráveis, com padrão de 50 ns,
-como exemplo educativo; não representa calibração atual de hardware.</p>
-<h2 id="T₁">T₁</h2><p>Tempo positivo de relaxamento da população, em µs.</p>
-<h2 id="T₂">T₂</h2><p>Tempo positivo de perda de coerência, em µs. Para o canal térmico, T₂ ≤ 2T₁.
-A correção sugerida é aplicada somente por clique.</p>
-<h2 id="Fidelidade">Fidelidade</h2><p>Fidelidade de Uhlmann, na convenção ao quadrado.
-Compara o estado final ao mesmo circuito Suzuki–Trotter sem ruído. Não mede erro de Trotter
-em relação à evolução exata.</p>
-<h2 id="Pureza">Pureza</h2><p>Tr(ρ²). Pureza global e local são diferentes: Bell tem pureza global 1,
-mas cada qubit reduzido possui pureza 1/2.</p>
-<h2 id="Mitigação">Mitigação</h2><p>ZNE extrapola Z de um qubit a ruído zero, por folding com escalas efetivas
-1,3,5. Não reconstrói um estado mitigado e não garante melhoria. Estimativas não são truncadas ao intervalo físico.
-Os erros padrão mostrados descrevem amostragem, não incerteza do modelo de extrapolação.</p>
-<h2 id="Reprodutibilidade">Reprodutibilidade</h2><p>O histórico guarda configuração imutável, estados complexos,
-contagens, tempos, versões e semente efetiva. O JSON pode ser importado como cópia independente.
-Pacotes ZIP reúnem os arquivos; extraia o JSON do experimento para importá-lo.
-Editar o formulário não altera execuções anteriores. Dê um nome ao criar a execução; em Histórico, use Visualizar para consultar os detalhes e Abrir para reutilizar os resultados. Descrição, objetivos, hipóteses e anotações documentam o estudo sem modificar os dados científicos originais.</p>
-<h2 id="Protocolos">Protocolos e evidências</h2>
-<p>Em Análises, registre pergunta, hipótese, controles e referência no TCC. Salvar nova revisão preserva
-o plano anterior. Carregar protocolo reabre fonte e parâmetros; Calcular análise gera outra evidência.
-A reprodução de uma análise usa as opções registradas. Documentação mostra os vínculos entre fonte,
-estudos, protocolos e referências no texto.</p>
-<h2 id="Análises">Estudos de ruído e amostragem</h2>
-<p>Em Estudos e varreduras, escolha uma execução pelo seletor de fonte. A aba Configurar explica os requisitos,
-parâmetros e saídas de cada estudo. Resultados mostra os dados calculados; Planejamento guarda pergunta e hipótese.
-O cancelamento está disponível na própria tela. Abrir uma análise salva restaura suas opções disponíveis e identifica
-quando faltam insumos antigos para reproduzi-la.</p>
-<p>Mapas de calor variam dois parâmetros em até 64 pontos reais. Estabilidade ZNE investiga viés,
-variância amostral e RMSE de estimativas de Z. Orçamento equivalente distribui o mesmo total de shots
-por método; isso não iguala profundidade ou tempo. Sementes distintas caracterizam amostragem, não
-incerteza das fidelidades do ensemble. Ajustes linear e quadrático compartilham medições.</p>
-<h2 id="Comparações">Comparações lado a lado</h2>
-<p>Escolha as execuções A/B e selecione a visualização desejada. Estados e curvas são carregados em segundo plano; mensagens explicam quando os dados ou as configurações são incompatíveis. Bloch oferece câmeras e
-snapshots sincronizados; sem grades temporais compatíveis, exibe estados finais. Observáveis ZNE
-usam o baseline compilado do próprio ajuste. Não há estado mitigado reconstruído por extrapolação.</p>
-<h2 id="Documentação">Documentação científica</h2>
-<h3>Caderno e configurações</h3>
-<p>O caderno guarda nome, objetivo, hipótese e interpretação da execução selecionada. Projeto é um nome usado para
-agrupar execuções no histórico. Configurações salvas guardam os parâmetros do formulário Hamiltoniano; circuitos
-de portas são guardados com revisões na biblioteca do editor. Salvar uma configuração não executa a simulação.</p>
-<p>Exporte uma execução ou a comparação carregada como ZIP, PDF ou GIF. O pacote inclui dados integrais,
-PNG/SVG/PDF, tabelas LaTeX, protocolos, manifesto e hashes. GIF usa snapshots reais, sem interpolação,
-reprodução única e tempo didático. O pacote inclui a sequência PNG selecionada. Na página 3D, exporte
-a vista atual com câmera e snapshot. JSON/CSV mantêm os dados de precisão integral. Relatórios PDF usam páginas A4 de 210 × 297 mm, texto vetorial e resolução configurável para imagens rasterizadas (padrão de 300 DPI).</p>
-<h2 id="Conceitos">Conceitos e exemplos executáveis</h2>
-<p>Em Aprendizado → Conceitos e manual, pesquise os conceitos e abra seus detalhes. Circuitos demonstrativos abrem no editor e precisam ser executados para gerar dados; as previsões do material são analíticas e ideais. Shor e teletransporte são explicados conceitualmente: a plataforma não apresenta protocolos completos desses algoritmos como executados. Referências bibliográficas identificam as fontes; esta biblioteca não inclui links externos sem verificação.</p>
-"""
+"""Base de ajuda científica estruturada por tópico e manual operacional."""
+
+from __future__ import annotations
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class HelpTopic:
+    key: str
+    category: str
+    title: str
+    summary: str
+    formula: str
+    physics: str
+    simulator_impact: str
+    limits: str
+    related: tuple[str, ...] = ()
+
+
+HELP_TOPICS: dict[str, HelpTopic] = {
+    "Início": HelpTopic(
+        key="Início",
+        category="Fluxo do Laboratório",
+        title="Como trabalhar no Entrela",
+        summary="O Entrela integra preparação (Hamiltoniano ou Circuito de Portas), simulação ideal/ruidosa e inspeção conjunta de estatísticas, Esfera de Bloch 3D e matriz de densidade.",
+        formula="Preparar (Hamiltoniano / Circuito)  →  Executar (Ctrl+Enter)  →  Resultados + Bloch 3D + Estado Global",
+        physics="Simulações ideais evoluem vetores de estado puros |ψ⟩; simulações ruidosas evoluem matrizes de densidade ρ = ∑ pᵢ |ψᵢ⟩⟨ψᵢ| representando o ensemble estatístico sujeito a canais quânticos.",
+        simulator_impact="Cada execução gera um registro imutável com contagens amostrais, estados exatos nos snapshots, fidelidade, pureza global e energia. Editar o formulário ou circuito nunca altera resultados já calculados.",
+        limits="1 a 6 qubits · até 200 passos Trotter ou 200 portas · até 1.000.000 shots · Ctrl+/Ctrl- ajusta a escala visual.",
+        related=("Qubits", "Circuitos", "Esfera de Bloch", "Fidelidade"),
+    ),
+    "Qubits": HelpTopic(
+        key="Qubits",
+        category="Sistema Quântico",
+        title="Número de qubits e estado inicial",
+        summary="Define a dimensão do espaço de Hilbert do registrador (2ⁿ estados da base computacional) e o estado preparado antes da evolução.",
+        formula="dim(ℋ) = 2ⁿ   |   |0…0⟩,  |+…+⟩ = H⊗ⁿ|0…0⟩,  |Φ⁺⟩ = (|00⟩ + |11⟩)/√2",
+        physics="Cada qubit extra dobra o número de amplitudes complexas (e quadruplica as entradas da matriz de densidade ρ de 2ⁿ × 2ⁿ). Em bitstrings de medição, o Entrela adota a convenção little-endian do Qiskit: q0 é o bit mais à direita (ex.: em '01', q1=0 e q0=1).",
+        simulator_impact="• |0…0⟩: todos os vetores apontam para +Z (polo norte |0⟩).\n• |+…+⟩: aplica Hadamard em cada qubit, alinhando os vetores em +X.\n• Bell |Φ⁺⟩: emaranha 2 qubits com H(q0) + CNOT(q0→q1); o estado global é puro (pureza 100%), mas cada qubit isolado aparece no centro da esfera de Bloch (pureza local 50%).",
+        limits="Suporta de 1 a 6 qubits (dimensão até 64×64 na matriz de densidade). A preparação Bell exige exatamente 2 qubits.",
+        related=("Hamiltoniano", "Esfera de Bloch", "Pureza"),
+    ),
+    "Hamiltoniano": HelpTopic(
+        key="Hamiltoniano",
+        category="Dinâmica Física",
+        title="Hamiltoniano de interação de spins",
+        summary="Operador hermitiano H que governa a evolução temporal contínua do sistema via equação de Schrödinger U(t) = exp(−iHt).",
+        formula="Ising: H = J ∑ ZᵢZᵢ₊₁ + h ∑ Xᵢ   |   Heisenberg: J ∑ (XᵢXᵢ₊₁ + YᵢYᵢ₊₁ + ZᵢZᵢ₊₁)\nXY: H = J ∑ (XᵢXᵢ₊₁ + YᵢYᵢ₊₁)    |   XXZ: J ∑ (XᵢXᵢ₊₁ + YᵢYᵢ₊₁ + 0,5 ZᵢZᵢ₊₁)",
+        physics="• J (acoplamento entre vizinhos): controla a energia de interação entre spins adjacentes. Na convenção +J ZᵢZᵢ₊₁, J > 0 favorece antialinhamento e J < 0 favorece alinhamento ferromagnético.\n• h (campo transversal em X): induz rotações e transições quânticas (superposições) no modelo de Ising.\n• Fronteira periódica: conecta o último qubit ao primeiro (anel fechado) quando há 3 ou mais qubits.",
+        simulator_impact="Se H comuta com o estado inicial (ex.: |000⟩ sob Heisenberg puro com h=0), as probabilidades permanecem estacionárias e apenas a fase global evolui. Para observar oscilações ricas na esfera de Bloch, combine campo transversal h ≠ 0 ou prepare |+…+⟩.",
+        limits="J e h aceitam valores reais positivos, nulos ou negativos (unidades adimensionais com ℏ = 1).",
+        related=("Evolução", "Qubits", "Fidelidade"),
+    ),
+    "Evolução": HelpTopic(
+        key="Evolução",
+        category="Aproximação Numérica",
+        title="Tempo total, passos de Suzuki–Trotter e snapshots",
+        summary="Decompõe a evolução exponencial exp(−iHt) em uma sequência de portas quânticas nativas de 1 e 2 qubits através da fórmula de Suzuki–Trotter.",
+        formula="U(t) = exp(−iHt) ≈ [ Sₖ(Δt) ]ᴺ,   onde Δt = T / N",
+        physics="Quando termos do Hamiltoniano não comutam (como ZZ e X no Ising), exp(−i(A+B)t) ≠ exp(−iAt)exp(−iBt). A decomposição Suzuki–Trotter divide o tempo T em N passos menores Δt:\n• Ordem 2: erro local O(Δt³) e erro global O(T·Δt²).\n• Ordem 4: maior precisão matemática por passo, porém utiliza significativamente mais portas físicas.",
+        simulator_impact="Trade-off fundamental em sistemas ruidosos: aumentar os passos Trotter reduz o erro matemático de discretização, mas AUMENTA a profundidade do circuito e a exposição ao ruído físico! Você pode investigar o ponto ótimo exato em 'Estudos e varreduras → Passos Trotter e ruído'.",
+        limits="Tempo T > 0 (adimensional, ℏ = 1) · 1 a 200 passos Trotter · Ordem Suzuki 2 ou 4 · Ative 'Salvar snapshots' para animar cada passo na Esfera de Bloch 3D.",
+        related=("Hamiltoniano", "Ruído", "Análises"),
+    ),
+    "Ruído": HelpTopic(
+        key="Ruído",
+        category="Sistemas Quânticos Abertos",
+        title="Modelos de ruído: Despolarizador e Relaxamento Térmico",
+        summary="Simula a perda de informação quântica (decoerência e erros de porta) causada pelo acoplamento imperfeito dos qubits com o ambiente.",
+        formula="Despolarizador: ℰ(ρ) = (1 − p)ρ + p I/d   |   Térmico: canais T₁ (amplitude damping) + T₂ (dephasing)",
+        physics="• Despolarizador: substitui o estado pela mistura máxima com probabilidade p₁ (portas de 1 qubit) e p₂ (portas de 2 qubits, normalmente mais ruidosas).\n• Relaxamento Térmico (T₁ / T₂): modela decaimento energético de |1⟩ para |0⟩ no tempo T₁ e perda de fase relativa no plano XY da esfera de Bloch no tempo T₂ durante a duração física t_gate de cada porta.",
+        simulator_impact="Na Esfera de Bloch 3D, o ruído faz o vetor de estado ENCOLHER para o interior da esfera (|r| < 1), reduzindo a Pureza Tr(ρ²) e a Fidelidade frente ao circuito ideal (mostrado pela seta tracejada de referência).",
+        limits="p₁, p₂ ∈ [0, 1] · T₁, T₂ > 0 µs · Restrição física fundamental de positividade completa do canal quântico: T₂ ≤ 2 T₁.",
+        related=("T₁", "T₂", "Pureza", "Mitigação"),
+    ),
+    "T₁": HelpTopic(
+        key="T₁",
+        category="Física do Ruído",
+        title="T₁ — Tempo de relaxamento longitudinal (energia)",
+        summary="Escala de tempo característica em que um qubit excitado no estado |1⟩ perde energia para o ambiente e decai espontaneamente para |0⟩.",
+        formula="P₁(t) = P₁(0) · exp(−t / T₁)",
+        physics="Conhecido como amortecimento de amplitude (amplitude damping). Afeta diretamente a coordenada vertical Z da esfera de Bloch, puxando estados para o polo norte |0⟩.",
+        simulator_impact="Quanto MENOR o T₁ em relação à duração das portas (ns), mais severa é a relaxação para |0⟩. Valores maiores de T₁ aproximam o comportamento ideal.",
+        limits="T₁ > 0 µs (típico em supercondutores educativos: 30 a 200 µs).",
+        related=("T₂", "Ruído"),
+    ),
+    "T₂": HelpTopic(
+        key="T₂",
+        category="Física do Ruído",
+        title="T₂ — Tempo de coerência transversal (defasagem)",
+        summary="Escala de tempo em que uma superposição quântica perde sua fase relativa entre |0⟩ e |1⟩.",
+        formula="1/T₂ = 1/(2T₁) + 1/T_φ   ⇒   T₂ ≤ 2 T₁",
+        physics="Afeta as componentes X e Y da esfera de Bloch (o plano equatorial). Um qubit em |+⟩ = (|0⟩+|1⟩)/√2 perde coerência nas entradas fora da diagonal de ρ com fator exp(−t/T₂), encolhendo horizontalmente rumo ao eixo Z.",
+        simulator_impact="Se você inserir T₂ > 2T₁, o canal deixaria de ser completamente positivo (não físico); o Entrela bloqueia a execução e oferece um botão para ajustar T₂ ao limite físico 2T₁ em 1 clique.",
+        limits="0 < T₂ ≤ 2 T₁ (em µs).",
+        related=("T₁", "Ruído", "Esfera de Bloch"),
+    ),
+    "Shots": HelpTopic(
+        key="Shots",
+        category="Medição e Estatística",
+        title="Shots — Repetições de amostragem na medição",
+        summary="Quantidade de vezes que o circuito é preparado e medido na base computacional Z para estimar a distribuição empírica de contagens.",
+        formula="Erro padrão amostral: σ(p̂) = √[ p(1 − p) / N_shots ]",
+        physics="Pela regra de Born, medir um estado em superposição colapsa-o probabilisticamente em bitstrings (00, 01, 10, 11…). Uma única medição fornece apenas um bitstring; milhares de shots revelam o histograma de probabilidades.",
+        simulator_impact="• Aumentar shots reduz a flutuação estatística do histograma e das estimativas ZNE (reduz por fator 2 a cada 4× mais shots).\n• Importante: aumentar shots NÃO elimina ruído físico de decoerência! Além disso, Fidelidade, Pureza e Energia no Entrela são calculadas exatamente a partir de |ψ⟩ ou ρ do simulador.",
+        limits="1 a 1.000.000 shots por execução (padrão recomendado: 4.096 ou 8.192).",
+        related=("Semente", "Mitigação", "Reprodutibilidade"),
+    ),
+    "Semente": HelpTopic(
+        key="Semente",
+        category="Reprodutibilidade",
+        title="Semente pseudoaleatória (Seed)",
+        summary="Número inteiro que fixa a sequência pseudoaleatória da amostragem de shots para reprodução científica determinística.",
+        formula="Seed ∈ [0, 2³² − 1]   |   Vazio = semente gerada e gravada automaticamente",
+        physics="Experimentos reais apresentam flutuação quântica irreprodutível tiro a tiro; em simulação numérica, fixar a semente garante que outra pessoa obtenha exatamente as mesmas contagens amostrais sob o mesmo ambiente.",
+        simulator_impact="Mesmo deixando o campo em branco, o Entrela sorteia e grava a 'Semente efetiva' nos metadados da execução, permitindo reexecutar identicamente depois.",
+        limits="Inteiro de 0 a 4.294.967.295 ou vazio para sorteio automático.",
+        related=("Shots", "Reprodutibilidade"),
+    ),
+    "Circuitos": HelpTopic(
+        key="Circuitos",
+        category="Editor Visual de Portas",
+        title="Construção e edição de circuitos quânticos",
+        summary="Monte algoritmos porta a porta usando arrastar-e-soltar da paleta para qualquer qubit, clique direto nos fios ou modelos prontos.",
+        formula="Portas 1q (H, X/NOT, Y, Z, S, T, RX, RY, RZ, U)  +  Controladas (CNOT/CX, CZ, CY, CH, Toffoli/CCNOT)  +  Conjuntas (SWAP, RXX, RYY, RZZ)",
+        physics="Cada linha horizontal representa um qubit inicializado em |0⟩, evoluindo da esquerda para a direita por transformações unitárias U (onde U†U = I), seguidas de medição na base Z.",
+        simulator_impact="• Arraste uma porta da paleta diretamente sobre q0, q1, q2… ou escolha o fio alvo ativo.\n• Arraste portas já inseridas verticalmente para trocar de qubit ou horizontalmente para mudar a ordem temporal.\n• Cada porta gera um snapshot intermediário para você inspecionar passo a passo na Esfera de Bloch 3D!",
+        limits="1 a 6 qubits · até 200 portas · Ângulos aceitam expressões simbólicas em radianos como pi/2, -pi/4, 2*pi/3 ou decimais.",
+        related=("Esfera de Bloch", "Qubits", "Ruído"),
+    ),
+    "Esfera de Bloch": HelpTopic(
+        key="Esfera de Bloch",
+        category="Visualização de Estados",
+        title="Esfera de Bloch 3D e telemetria etapa por etapa",
+        summary="Representação geométrica tridimensional do estado reduzido ρₖ de cada qubit individual ao longo de todos os snapshots da simulação.",
+        formula="ρₖ = Tr_{≠k}(ρ) = ½ (I + x X + y Y + z Z),   com  r = (⟨X⟩, ⟨Y⟩, ⟨Z⟩)  e  |r| ≤ 1",
+        physics="• Superfície da esfera (|r| = 1): estado localmente PURO (pureza local = 100%). Polos: +Z = |0⟩, −Z = |1⟩, +X = |+⟩, −X = |−⟩, +Y = |+i⟩, −Y = |−i⟩.\n• Interior da esfera (|r| < 1): estado localmente MISTO. Isso ocorre por DUAS razões físicas distintas: (1) ruído/decoerência com o ambiente (pureza global < 100%) ou (2) EMARANHAMENTO com outros qubits (pureza global = 100%, mas pureza local < 100%, como no par de Bell onde |r| = 0!).",
+        simulator_impact="Use o painel lateral ao vivo e os controles Anterior / Reproduzir / Próximo para ver exatamente o que cada porta ou instante t mudou em P(|0⟩), P(|1⟩), ⟨X⟩, ⟨Y⟩, ⟨Z⟩ e % de pureza, além de ativar os rótulos |0⟩, |1⟩, ±1, ±i diretamente na esfera.",
+        limits="Exibe estados realmente calculados nos snapshots (nunca inventa interpolações artificiais entre portas).",
+        related=("Pureza", "Fidelidade", "Circuitos"),
+    ),
+    "Fidelidade": HelpTopic(
+        key="Fidelidade",
+        category="Métricas Quânticas",
+        title="Fidelidade de estado F(ρ, σ)",
+        summary="Mede a proximidade física entre o estado final obtido na simulação e o estado ideal de referência do mesmo circuito sem ruído.",
+        formula="F(ρ, |ψ_ideal⟩) = ⟨ψ_ideal| ρ |ψ_ideal⟩ ∈ [0, 1]   (convenção de Uhlmann ao quadrado)",
+        physics="F = 1 (100%) indica coincidência exata com a evolução ideal sem ruído; valores menores quantificam a degradação acumulada pelas portas ruidosas.",
+        simulator_impact="Na tela principal de Resultados, F compara o circuito executado contra o MESMO circuito Suzuki–Trotter sem ruído (isolando o efeito do ruído). Para medir o erro de discretização de Trotter contra a exponencial matricial exata exp(−iHt), utilize 'Estudos e varreduras'.",
+        limits="Adimensional no intervalo [0, 1] (0% a 100%).",
+        related=("Pureza", "Ruído", "Análises"),
+    ),
+    "Pureza": HelpTopic(
+        key="Pureza",
+        category="Métricas Quânticas",
+        title="Pureza global vs. Pureza local — Tr(ρ²)",
+        summary="Quantifica se um sistema ou subsistema encontra-se em um estado quântico puro coerente ou em uma mistura estatística.",
+        formula="γ = Tr(ρ²) ∈ [1/d, 1]   |   Para 1 qubit: γ_local = ½ (1 + |r|²) ∈ [0,5 ; 1,0]",
+        physics="Compare sempre Pureza Global com Pureza Local:\n• Global = 100% e Local = 100%: estado puro separável (produto).\n• Global = 100% e Local = 50%: estado puro maximamente EMARANHADO (ex.: estado de Bell).\n• Global < 100%: houve perda real de informação para o ambiente (ruído/decoerência).",
+        simulator_impact="Inspecione também a aba 'Estado Global e Matriz ρ' para ver a Entropia de von Neumann S(ρ) em bits e a Negatividade de emaranhamento entre partições.",
+        limits="De 1/2ⁿ (mistura máxima global) até 1,0 (100% puro).",
+        related=("Esfera de Bloch", "Fidelidade", "Ruído"),
+    ),
+    "Mitigação": HelpTopic(
+        key="Mitigação",
+        category="Mitigação de Erros (NISQ)",
+        title="Zero-Noise Extrapolation (ZNE)",
+        summary="Técnica de pós-processamento que amplifica intencionalmente o ruído do circuito em fatores conhecidos (1×, 3×, 5×) e extrapola o valor esperado ⟨Z⟩ para o limite de ruído zero.",
+        formula="Dobramento unitário (gate folding): U → U (U†U)ᵏ   ⇒   Ajuste linear ou quadrático λ → 0",
+        physics="Como U†U = I idealmente, inserir pares U†U não altera a lógica ideal, mas triplica ou quintuplica a ação do ruído físico nas portas. Medindo ⟨Zₖ⟩ para λ ∈ {1, 3, 5}, ajusta-se um polinômio até λ = 0.",
+        simulator_impact="ZNE reduz o viés sistemático de um observável ⟨Z⟩, mas aumenta a variância amostral e NÃO reconstrói uma matriz de densidade mitigada nem garante melhora quando o ruído já saturou exponencialmente.",
+        limits="Requer uma execução ruidosa ativa · Fatores efetivos 1, 3 e 5 · Exibe intervalos de Wilson e erro padrão plug-in.",
+        related=("Ruído", "Shots", "Análises"),
+    ),
+    "Análises": HelpTopic(
+        key="Análises",
+        category="Investigação Científica",
+        title="Estudos paramétricos, convergência e mapas de calor",
+        summary="Automatiza baterias controladas de simulações variando tempo, passos Trotter, intensidade de ruído ou orçamento de shots.",
+        formula="8 protocolos: Evolução temporal · Convergência Trotter · Varredura 1D · Trotter×Ruído ·Mapa de calor 2D · Benchmark ZNE · Estabilidade ZNE · Orçamento igual de shots",
+        physics="Permite responder perguntas científicas completas — como localizar o número ótimo de passos Trotter sob ruído finito ou mapear regiões de estabilidade de mitigação.",
+        simulator_impact="Todas as curvas e matrizes geradas preservam proveniência completa, podem ser salvas em protocolos reproduzíveis e exportadas em CSV, PNG/SVG/PDF ou pacotes ZIP.",
+        limits="Mapas de calor calculam até 64 pontos reais no simulador local, com cancelamento cooperativo a qualquer instante.",
+        related=("Evolução", "Mitigação", "Comparações"),
+    ),
+    "Comparações": HelpTopic(
+        key="Comparações",
+        category="Análise Comparativa",
+        title="Comparação controlada entre duas execuções (A vs. B)",
+        summary="Sobrepõe distribuições, métricas, diferenças de parâmetros e esferas de Bloch 3D sincronizadas de dois experimentos salvos.",
+        formula="ΔF = F_B − F_A,   Δγ = γ_B − γ_A,   Distância de variação total (TVD) nas medições",
+        physics="Ideal para contrastar o mesmo protocolo sem ruído vs. com ruído, despolarização vs. relaxamento térmico, ou J positivo vs. J negativo.",
+        simulator_impact="Ao escolher A e B, os estados e curvas são carregados automaticamente e as diferenças de configuração são destacadas no topo antes dos gráficos.",
+        limits="Requer dois registros distintos; comparações 3D sincronizadas verificam compatibilidade de qubits e grade temporal.",
+        related=("Fidelidade", "Esfera de Bloch", "Reprodutibilidade"),
+    ),
+    "Reprodutibilidade": HelpTopic(
+        key="Reprodutibilidade",
+        category="Rigor Científico",
+        title="Histórico imutável, sementes e verificação de reprodução",
+        summary="Cada execução armazena parâmetros exatos, estados complexos, contagens, semente efetiva e versões do ambiente científico.",
+        formula="JSON integral + manifesto SHA-256 + verificação numérica automática ao reexecutar",
+        physics="Garante rastreabilidade completa: você pode reabrir qualquer execução antiga, inspecionar seu circuito porta a porta, reutilizar sua configuração como novo rascunho ou verificar reprodutibilidade.",
+        simulator_impact="Importar um JSON ou pacote ZIP cria sempre uma cópia independente, sem sobrescrever seus experimentos existentes.",
+        limits="Reprodução bit a bit de amostras depende da mesma versão de Qiskit Aer e da mesma semente efetiva.",
+        related=("Semente", "Documentação", "Protocolos"),
+    ),
+    "Protocolos": HelpTopic(
+        key="Protocolos",
+        category="Gestão de Pesquisa",
+        title="Protocolos salvos, anotações e referências",
+        summary="Documente pergunta científica, hipótese, variáveis controladas e interpretação junto às execuções e análises do projeto.",
+        formula="Projeto  →  Experimentos + Protocolos de Estudo + Evidências + Relatório A4",
+        physics="Separa metadados investigativos dos dados brutos: editar anotações, títulos ou referências nunca altera contagens, estados ou métricas calculadas.",
+        simulator_impact="Protocolos salvos em Estudos permitem recarregar parâmetros de varredura e recalcular análises com rastreabilidade.",
+        limits="Armazenamento local atômico protegido por trava de arquivo e incluído no backup ZIP do espaço de trabalho.",
+        related=("Documentação", "Reprodutibilidade"),
+    ),
+    "Documentação": HelpTopic(
+        key="Documentação",
+        category="Relatórios e Exportação",
+        title="Exportação científica: PDF A4, ZIP, figuras vetoriais e dados",
+        summary="Exporte resultados prontos para artigos, aulas e relatórios técnicos com precisão integral e metadados completos.",
+        formula="PDF A4 vetorial (300–600 DPI) · Pacote ZIP com hashes · SVG/PNG · CSV/JSON/LaTeX · GIF didático",
+        physics="Figuras e relatórios preservam a distinção rigorosa entre probabilidades exatas do estado, frequências amostrais de shots e estimativas extrapoladas por ZNE.",
+        simulator_impact="Na Esfera de Bloch 3D, o botão 'Exportar Bloch…' salva a câmera e o instante exatos em PNG, SVG ou PDF.",
+        limits="GIFs animados exportam exclusivamente os snapshots reais simulados, sem quadros inventados.",
+        related=("Reprodutibilidade", "Protocolos"),
+    ),
+    "Configurações": HelpTopic(
+        key="Configurações",
+        category="Espaço de Trabalho",
+        title="Temas, escala da interface (Ctrl+/Ctrl-), acessibilidade e backups",
+        summary="Personalize aparência, contraste, tamanho de fonte e backups sem qualquer interferência nos cálculos quânticos.",
+        formula="Ctrl + / Ctrl - : ajustar escala (11–24 px)  |  Ctrl + 0 : escala padrão  |  Ctrl + B : menu lateral  |  F11 : apresentação",
+        physics="Seis temas científicos otimizados com contraste WCAG auditado adaptam simultaneamente painéis Qt, gráficos Matplotlib, Esfera de Bloch 3D e diagramas de circuito.",
+        simulator_impact="O backup completo exporta experimentos, circuitos, estudos, anotações e preferências em um único arquivo ZIP verificável.",
+        limits="Alterações visuais são salvas automaticamente e aplicadas em tempo real.",
+        related=("Início", "Documentação"),
+    ),
+    "Conceitos": HelpTopic(
+        key="Conceitos",
+        category="Base Teórica",
+        title="Catálogo de conceitos quânticos e circuitos demonstrativos",
+        summary="15 fichas teóricas completas cobrindo qubits, superposição, interferência, emaranhamento, portas, algoritmos e ruído.",
+        formula="Definição → Intuição Física → Matemática → Visualização → Circuito Executável → Exercício Comentado",
+        physics="Os conceitos com demonstração prática abrem circuitos reais diretamente no Editor de Circuitos para você executar, modificar portas e observar na Esfera de Bloch 3D.",
+        simulator_impact="Protocolos que exigem medições intermediárias condicionais (como teletransporte completo) ou grande número de qubits (Shor geral) são apresentados conceitualmente com transparência sobre os limites do simulador.",
+        limits="15 conceitos verificados analiticamente, sem dependência de conexão externa.",
+        related=("Circuitos", "Esfera de Bloch", "Qubits"),
+    ),
+}
+
+TOPIC_ALIASES: dict[str, str] = {
+    "J — acoplamento": "Hamiltoniano",
+    "h — campo": "Hamiltoniano",
+    "Estado inicial": "Qubits",
+    "Tempo total (ℏ=1)": "Evolução",
+    "Passos Trotter": "Evolução",
+    "Ordem Suzuki": "Evolução",
+    "Despolarização 1q": "Ruído",
+    "Despolarização 2q": "Ruído",
+    "Modelo de ruído": "Ruído",
+    "Duração de porta 1q": "Ruído",
+    "Duração de porta 2q": "Ruído",
+}
+
+
+def resolve_help_topic(topic: str) -> HelpTopic:
+    canonical = TOPIC_ALIASES.get(topic, topic)
+    return HELP_TOPICS.get(canonical, HELP_TOPICS["Início"])
+
+
+def _build_welcome_html() -> str:
+    sections = [
+        '<h1 id="Início">Guia Científico e Operacional do Entrela</h1>',
+        "<p>Consulte abaixo o guia estruturado da plataforma ou utilize o botão <b>?</b> em qualquer parâmetro para abrir sua ficha física e matemática dedicada. Use <b>Ctrl +</b> e <b>Ctrl −</b> para ajustar o tamanho da interface a qualquer momento.</p>",
+    ]
+    for key, item in HELP_TOPICS.items():
+        heading_attr = f' id="{key}"' if key != "Início" else ""
+        sections.append(
+            f"<h2{heading_attr}>{item.title}</h2>"
+            f"<p><b>{item.category}:</b> {item.summary}</p>"
+            f"<p><code>{item.formula}</code></p>"
+            f"<p>{item.physics.replace(chr(10), '<br>')}</p>"
+            f"<p><b>No simulador:</b> {item.simulator_impact.replace(chr(10), '<br>')}</p>"
+            f"<p><i>Limites e parâmetros:</i> {item.limits}</p>"
+        )
+    return "\n".join(sections)
+
+
+WELCOME_HTML = _build_welcome_html()
